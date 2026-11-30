@@ -1,11 +1,48 @@
 @import "tailwindcss";
 
+@theme {
+  --color-main: #0f4c4a;
+  --color-primary: #0f4c4a;
+  --color-primary-dark: #072d2c;
+  --color-primary-hover: #16615e;
+  --color-primary-light: #1b726f;
+  --color-primary-mint: #2dd4bf;
+
+  --color-accent-gold: #c99738;
+  --color-accent-amber: #a85f14;
+  --color-accent-amber-light: #f59e0b;
+
+  --color-page: #f7f5f0;
+  --color-surface: #ffffff;
+  --color-surface-tint: #f2fbf9;
+  --color-surface-subtle: #f4f7fb;
+
+  --color-ink: #1c2524;
+  --color-muted: #5e6866;
+  --color-subtle: #8a9694;
+
+  --color-border-light: #e4dfd5;
+  --color-border-glass: rgba(255, 255, 255, 0.15);
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: var(--color-page);
+  --foreground: var(--color-ink);
+  --grad-hero-teal: linear-gradient(135deg, #072d2c 0%, #0f4c4a 55%, #0a3836 100%);
+  --grad-glass-card: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  --grad-brand-sparkle: linear-gradient(135deg, #0f4c4a 0%, #1b726f 60%, #c99738 100%);
+  --grad-gold-accent: linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%);
 }
 
 @theme inline {
+  --background-image-hero-teal: var(--grad-hero-teal);
+  --background-image-glass-card: var(--grad-glass-card);
+  --background-image-brand-sparkle: var(--grad-brand-sparkle);
+  --background-image-gold-accent: var(--grad-gold-accent);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
