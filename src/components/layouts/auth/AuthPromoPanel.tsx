@@ -72,7 +72,7 @@ export default function AuthPromoPanel({
       </div>
 
       {features.length > 0 && (
-        <div className="mt-6 grid grid-cols-1 gap-2 lg:mt-auto lg:grid-cols-3 lg:pt-10">
+        <div className="mt-6 grid grid-cols-1 gap-2 md:grid-cols-3 lg:mt-auto lg:pt-10">
           {features.map((feature) => (
             <AuthPromoFeatureCard
               key={feature.title}
