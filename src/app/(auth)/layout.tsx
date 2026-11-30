@@ -11,13 +11,16 @@ interface AuthRouteLayoutProps {
 }
 
 export default function AuthRouteLayout({ children }: AuthRouteLayoutProps) {
-  const isRegister = usePathname() === "/register";
+  const pathname = usePathname();
+  const isRegister = pathname === "/register";
+  const isRecovery = pathname === "/forgot-password";
+  const promoVariant = isRecovery ? "recovery" : isRegister ? "register" : "login";
 
   return (
     <MotionConfig reducedMotion="user">
       <AuthLayout
-        promoPosition={isRegister ? "right" : "left"}
-        promo={<AuthPromo variant={isRegister ? "register" : "login"} />}
+        promoPosition={isRegister || isRecovery ? "right" : "left"}
+        promo={<AuthPromo variant={promoVariant} />}
       >
         {children}
       </AuthLayout>
