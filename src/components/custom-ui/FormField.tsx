@@ -1,4 +1,7 @@
 import { useId, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 interface FormFieldProps extends ComponentPropsWithoutRef<"input"> {
   label: string;
@@ -28,25 +31,21 @@ export default function FormField({
 
   return (
     <div className="grid gap-1.5">
-      <label
-        className="text-xs font-medium text-ink"
-        htmlFor={inputId}
-      >
+      <Label className="text-sm font-medium text-ink" htmlFor={inputId}>
         {label}
-        {inputProps.required && (
-          <span aria-hidden="true" className="ml-1 text-primary">
-            *
-          </span>
-        )}
-      </label>
+      </Label>
       <div className="relative">
-        <input
+        <Input
           {...inputProps}
           id={inputId}
           type={type}
           aria-describedby={describedBy || undefined}
           aria-invalid={error ? true : undefined}
-          className={`h-11 w-full rounded-xl border border-border-light bg-surface px-3 text-sm text-ink outline-none transition placeholder:text-subtle focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-70 ${endAdornment ? "pr-11" : ""} ${className ?? ""}`}
+          className={cn(
+            "h-11 w-full rounded-xl border-input bg-surface px-3 text-sm text-ink outline-none transition placeholder:text-subtle focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/10 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-70",
+            endAdornment && "pr-11",
+            className
+          )}
         />
         {endAdornment && (
           <div className="absolute inset-y-0 right-3 flex items-center">
@@ -55,12 +54,12 @@ export default function FormField({
         )}
       </div>
       {helperText && !error && (
-        <p className="text-xs text-muted" id={helperId}>
+        <p className="text-xs text-muted-foreground" id={helperId}>
           {helperText}
         </p>
       )}
       {error && (
-        <p className="text-xs text-red-700" id={errorId} role="alert">
+        <p className="text-xs text-destructive" id={errorId} role="alert">
           {error}
         </p>
       )}

@@ -1,4 +1,9 @@
 import type { ReactNode } from "react";
+import {
+  Card,
+  CardDescription,
+  CardTitle,
+} from "@/components/ui/card";
 
 interface AuthPromoFeatureCardProps {
   title: string;
@@ -12,14 +17,21 @@ export default function AuthPromoFeatureCard({
   icon,
 }: AuthPromoFeatureCardProps) {
   return (
-    <article className="flex min-h-28 flex-col rounded-xl border border-border-glass bg-glass-card p-3 text-white backdrop-blur-sm">
+    <Card
+      size="sm"
+      className="min-h-0 gap-0 rounded-xl border border-border-glass bg-transparent bg-glass-card p-2 text-white ring-0 lg:min-h-28 lg:p-3"
+    >
       {icon && (
-        <div className="mb-2 flex size-7 items-center justify-center rounded-lg border border-border-glass bg-white/10">
+        <div className="mb-1 flex size-7 items-center justify-center rounded-lg border border-border-glass bg-white/10 lg:mb-2">
           {icon}
         </div>
       )}
-      <h3 className="text-xs font-semibold leading-5">{title}</h3>
-      <p className="mt-1 text-[11px] leading-4 text-white/75">{description}</p>
-    </article>
+      <CardTitle className="text-[11px] font-semibold leading-4 lg:text-xs lg:leading-5">
+        {title}
+      </CardTitle>
+      <CardDescription className="mt-1 text-[11px] leading-4 text-white/75">
+        {description}
+      </CardDescription>
+    </Card>
   );
 }
