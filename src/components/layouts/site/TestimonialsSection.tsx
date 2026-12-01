@@ -1,68 +1,18 @@
 "use client";
 
 import {
-  ArrowLeft,
   ArrowRight,
   BadgeCheck,
-  Pause,
-  Play,
   Star,
 } from "lucide-react";
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-
-const reviews = [
-  {
-    name: "Dimas Arya",
-    initials: "DA",
-    city: "Semarang",
-    product: "Sekar Titanium S3",
-    rating: 5,
-    quote:
-      "Awalnya ragu memilih frame online. Setelah mencoba Face Match, rekomendasinya terasa pas dan frame-nya nyaman dipakai seharian.",
-  },
-  {
-    name: "Nadia Kirana",
-    initials: "NK",
-    city: "Jakarta Selatan",
-    product: "Kalimaya 2210",
-    rating: 5,
-    quote:
-      "Proses konsultasinya jelas dan membantu. Lensa terasa nyaman saat bekerja di depan layar, sementara frame-nya ringan.",
-  },
-  {
-    name: "Hendra Wijaya",
-    initials: "HW",
-    city: "Surabaya",
-    product: "Bromo 540 Matte Black",
-    rating: 5,
-    quote:
-      "Pilihan frame-nya banyak dan timnya sabar menjelaskan bahan serta model. Saya jadi lebih mudah menentukan pilihan.",
-  },
-  {
-    name: "Rani Putri",
-    initials: "RP",
-    city: "Yogyakarta",
-    product: "Ayla Classic",
-    rating: 5,
-    quote:
-      "Konsultasi lewat WhatsApp terasa praktis dan responsif. Pesanan dikemas rapi, dan frame yang datang nyaman dipakai.",
-  },
-  {
-    name: "Fajar Maulana",
-    initials: "FM",
-    city: "Bandung",
-    product: "Nusa Light 08",
-    rating: 4.5,
-    quote:
-      "Akhirnya menemukan bentuk frame yang cocok untuk kerja dan kegiatan sehari-hari. Proses memilihnya juga terasa menyenangkan.",
-  },
-];
+import Link from "next/link";
+import { reviews } from "@/features/reviews/data/reviews";
 
 function getCardOffset(track: HTMLDivElement, card: Element) {
   return (
@@ -70,17 +20,6 @@ function getCardOffset(track: HTMLDivElement, card: Element) {
     card.getBoundingClientRect().left -
     track.getBoundingClientRect().left
   );
-}
-
-function getScrollStep(track: HTMLDivElement) {
-  const firstCard = track.children.item(0);
-  const secondCard = track.children.item(1);
-
-  if (!firstCard || !secondCard) {
-    return 0;
-  }
-
-  return getCardOffset(track, secondCard) - getCardOffset(track, firstCard);
 }
 
 function getLoopDistance(track: HTMLDivElement) {
@@ -101,80 +40,8 @@ export default function TestimonialsSection() {
     startX: number;
     startScrollLeft: number;
   } | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-
-  const moveNext = useCallback(() => {
-    const track = trackRef.current;
-
-    if (!track) {
-      return;
-    }
-
-    const step = getScrollStep(track);
-    const loopDistance = getLoopDistance(track);
-
-    if (loopDistance <= 0 || step <= 0) {
-      return;
-    }
-
-    track.scrollLeft = (track.scrollLeft + step) % loopDistance;
-  }, []);
-
-  const movePrevious = useCallback(() => {
-    const track = trackRef.current;
-
-    if (!track) {
-      return;
-    }
-
-    const step = getScrollStep(track);
-    const loopDistance = getLoopDistance(track);
-
-    if (loopDistance <= 0 || step <= 0) {
-      return;
-    }
-
-    const current = track.scrollLeft % loopDistance;
-    track.scrollLeft = (current - step + loopDistance) % loopDistance;
-  }, []);
-
-  const handleScroll = useCallback(() => {
-    const track = trackRef.current;
-
-    if (!track) {
-      return;
-    }
-
-    let nearestIndex = 0;
-    let nearestDistance = Number.POSITIVE_INFINITY;
-
-    for (let index = 0; index < track.children.length; index++) {
-      const card = track.children.item(index);
-
-      if (!card) {
-        continue;
-      }
-
-      const distance = Math.abs(getCardOffset(track, card) - track.scrollLeft);
-
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearestIndex = index % reviews.length;
-      }
-    }
-
-    setActiveIndex((current) =>
-      current === nearestIndex ? current : nearestIndex,
-    );
-  }, []);
-
-  useEffect(() => {
-    window.addEventListener("resize", handleScroll);
-
-    return () => window.removeEventListener("resize", handleScroll);
-  }, [handleScroll]);
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) {
@@ -323,7 +190,6 @@ export default function TestimonialsSection() {
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
-        onScroll={handleScroll}
         ref={trackRef}
         role="region"
       >
@@ -419,14 +285,13 @@ export default function TestimonialsSection() {
       </div>
 
       <div className="mt-5 flex justify-center">
-        <button
+        <Link
           className="inline-flex min-h-10 items-center gap-2 rounded-full bg-accent-gold/70 px-5 text-xs font-semibold text-primary-dark shadow-sm transition-colors hover:bg-accent-gold sm:text-sm"
-          onClick={moveNext}
-          type="button"
+          href="/ulasan"
         >
-          Lihat Semua Ulasan (2.400)
+          Lihat Semua Ulasan (2.434+)
           <ArrowRight aria-hidden="true" className="size-4" />
-        </button>
+        </Link>
       </div>
     </section>
   );
