@@ -14,6 +14,7 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
+import TestimonialsSection from "@/components/layouts/site/TestimonialsSection";
 
 export const metadata: Metadata = {
   title: "Optik ABC | Kacamata79 Semarang",
@@ -467,6 +468,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <TestimonialsSection />
     </>
   );
 }
