@@ -99,7 +99,7 @@ export default function SiteNavbar() {
         <button
           aria-expanded={isMenuOpen}
           aria-label={isMenuOpen ? "Tutup menu" : "Buka menu"}
-          className="inline-flex size-10 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur-md lg:hidden"
+          className="inline-flex size-10 items-center justify-center text-white lg:hidden"
           onClick={() => setIsMenuOpen((open) => !open)}
           type="button"
         >
