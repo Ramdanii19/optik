@@ -46,8 +46,8 @@ export default function HomePage() {
           aria-hidden="true"
           className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_78%_28%,rgba(45,212,191,0.2),transparent_32%),radial-gradient(circle_at_15%_85%,rgba(201,151,56,0.12),transparent_30%)]"
         />
-        <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-5 pb-20 pt-32 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:px-10">
-          <div className="max-w-2xl">
+        <div className="mx-auto grid w-full items-center gap-12 px-5 pb-20 pt-32 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:px-10">
+          <div>
             <p className="mb-5 text-xs font-semibold tracking-[0.22em] text-accent-gold sm:text-sm">
               OPTIK ABC · KACAMATA79 SEMARANG
             </p>
@@ -55,7 +55,7 @@ export default function HomePage() {
               Lihat dunia dengan{" "}
               <span className="text-primary-mint">gaya Anda.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-sm leading-7 text-white/75 sm:text-base">
+            <p className="mt-6 text-sm leading-7 text-white/75 sm:text-base">
               Temukan frame dan lensa yang menemani keseharian Anda, dengan
               rekomendasi personal dari Optik ABC.
             </p>
@@ -77,7 +77,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="relative mx-auto hidden aspect-square w-full max-w-md items-center justify-center lg:flex">
+          <div className="relative mx-auto hidden aspect-square w-full items-center justify-center lg:flex">
             <div
               aria-hidden="true"
               className="absolute inset-8 rounded-full border border-white/10"
@@ -108,8 +108,8 @@ export default function HomePage() {
       </section>
 
       <section className="bg-page px-5 py-20 sm:px-8 lg:px-10 lg:py-28">
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-10 max-w-2xl sm:mb-14">
+        <div className="mx-auto">
+          <div className="mb-10 sm:mb-14">
             <p className="text-xs font-semibold tracking-[0.2em] text-main">
               JELAJAHI OPTIK ABC
             </p>
