@@ -16,6 +16,7 @@ interface ProductCategory {
   image: string | null;
   icon: LucideIcon;
   gradient: string;
+  href: string;
 }
 
 const productCategories: ProductCategory[] = [
@@ -26,6 +27,7 @@ const productCategories: ProductCategory[] = [
     image: "/image/kacamata-pria.png",
     icon: Glasses,
     gradient: "from-stone-400 via-main to-primary-dark",
+     href: "/katalog",
   },
   {
     badge: "180+ MODEL",
@@ -34,6 +36,7 @@ const productCategories: ProductCategory[] = [
     image: "/image/kacamata-wanita.png",
     icon: Camera,
     gradient: "from-accent-gold/70 via-primary-hover to-primary-dark",
+     href: "/katalog",
   },
   {
     badge: "KOLEKSI TORTOISE",
@@ -42,6 +45,7 @@ const productCategories: ProductCategory[] = [
     image: "/image/kacamata-bulat.png",
     icon: Glasses,
     gradient: "from-amber-700 via-main to-primary-dark",
+     href: "/katalog",
   },
   {
     badge: "ULTRA RINGAN 8G",
@@ -50,6 +54,7 @@ const productCategories: ProductCategory[] = [
     image: "/image/kacamata-titanium.png",
     icon: Sparkles,
     gradient: "from-stone-300 via-primary-light to-primary-dark",
+     href: "/katalog",
   },
   {
     badge: "UV400 PROTECTION",
@@ -58,6 +63,7 @@ const productCategories: ProductCategory[] = [
     image: "/image/kacamata-sun.png",
     icon: Sun,
     gradient: "from-slate-500 via-primary-hover to-primary-dark",
+     href: "/katalog",
   },
 ];
 
@@ -81,7 +87,7 @@ export default function ProductCategoriesSection() {
         </div>
         <Link
           className="inline-flex items-center gap-2 text-sm font-semibold text-main transition-colors hover:text-accent-amber"
-          href="#frame"
+          href="/katalog"
         >
           Lihat Semua Kategori
           <ArrowRight aria-hidden="true" className="size-4" />
@@ -95,7 +101,7 @@ export default function ProductCategoriesSection() {
           return (
             <Link
               className="group relative isolate flex aspect-[0.76] min-h-[180px] flex-col overflow-hidden rounded-2xl bg-primary-dark p-3 text-white shadow-sm transition-transform hover:-translate-y-1 hover:shadow-lg sm:p-4"
-              href="#frame"
+              href="/katalog"
               key={category.title}
             >
               {category.image ? (
@@ -144,7 +150,7 @@ export default function ProductCategoriesSection() {
 
         <Link
           className="group relative isolate flex aspect-[0.76] min-h-[180px] flex-col overflow-hidden rounded-2xl border border-primary-mint/20 bg-gradient-to-br from-primary-dark via-main to-primary-hover p-3 text-white shadow-sm transition-all hover:-translate-y-1 hover:border-primary-mint/40 hover:shadow-lg sm:p-4"
-          href="#frame"
+          href="/katalog"
         >
           <span
             aria-hidden="true"
