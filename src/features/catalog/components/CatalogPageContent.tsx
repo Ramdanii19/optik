@@ -130,16 +130,16 @@ export default function CatalogPageContent({ initial }: { initial?: InitialFilte
 
   return (
     <main className="min-h-screen w-full bg-[#f8faf9] pb-16 pt-24">
-      <div className="mx-auto max-w-[1320px] px-4 pt-4 sm:px-6 lg:px-8">
+      <div className="w-full px-4 sm:px-8 lg:px-12">
         {/* Banner */}
         <section className="relative my-4 overflow-hidden rounded-3xl border border-[#0F4C4A]/10 bg-[#e8eeea] shadow-sm">
           <div className="grid min-h-[220px] grid-cols-1 items-center md:min-h-[240px] md:grid-cols-12">
             <div className="relative h-48 overflow-hidden md:col-span-5 md:h-full">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="https://lh3.googleusercontent.com/aida/ALJJyrD_9i6Cu4MqtDqnj1OAYjGPrAq-dyVbFCZ3748bZLNS0fwXdPP0vCLyiPsKaG2CeAdePwXSXhulEc59yGs5rncCIPOqG4gZ2oBNQl2Q9B3Q2RStMwlWXn5zFH7PpfAurMvCf92asLbkeuXLZcUg7ArYjmpf3apo0XpSR6z0lWtX79QczjFm32rzjR6FvL_kHhmIlmGtCVdcwbnTW0p59tw--x0k9tsAnXN4nisy7c0g"
+                src="/image/frames/banner-katalog.png"
                 alt="Butik Optik ABC"
-                className="h-full w-full object-cover object-center"
+                className="h-full w-full object-cover"
               />
               <div className="absolute inset-0 hidden bg-gradient-to-r from-transparent via-[#e8eeea]/30 to-[#e8eeea] md:block" />
               <div className="absolute inset-0 bg-gradient-to-t from-[#e8eeea] via-transparent to-transparent md:hidden" />

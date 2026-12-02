@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -14,6 +13,7 @@ import {
   Plus,
   Sun,
 } from "lucide-react";
+
 import {
   faqs,
   lensTypes,
@@ -32,7 +32,7 @@ const icons = {
   sun: Sun,
 };
 
-// Komponen kartu lensa
+// KOMPONEN KARTU LENSA
 function LensCard({
   lens,
   onChoose,
@@ -41,11 +41,14 @@ function LensCard({
   onChoose: (lens: LensType) => void;
 }) {
   const [showInfo, setShowInfo] = useState(false);
+
   const Icon = icons[lens.icon];
   const amber = lens.tone === "amber";
 
   return (
-    <article className="flex flex-col rounded-2xl border border-[#E4DFD5] bg-white p-3 shadow-sm transition-shadow hover:shadow-md">
+    <article className="flex min-w-0 flex-col rounded-2xl border border-[#E4DFD5] bg-white p-3 shadow-sm transition-shadow hover:shadow-md">
+
+      {/* ILUSTRASI LENSA */}
       <div className="relative flex aspect-[4/3] items-center justify-center rounded-xl bg-[#ecf4f2]">
         <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-semibold text-[#1C2524]">
           {lens.badge}
@@ -62,6 +65,7 @@ function LensCard({
         </span>
       </div>
 
+      {/* INFORMASI LENSA */}
       <div className="flex flex-1 flex-col px-2 pb-1 pt-4">
         <h3 className="text-base font-bold text-[#1C2524]">
           {lens.name}
@@ -72,11 +76,10 @@ function LensCard({
         </p>
 
         <span
-          className={`mt-3 w-fit rounded-md px-2 py-1 text-[10px] font-semibold ${
-            amber
+          className={`mt-3 w-fit rounded-md px-2 py-1 text-[10px] font-semibold ${amber
               ? "bg-amber-50 text-amber-800"
               : "bg-[#ecf4f2] text-[#0F4C4A]"
-          }`}
+            }`}
         >
           Cocok: {lens.suitable}
         </span>
@@ -84,37 +87,43 @@ function LensCard({
         {showInfo && (
           <p className="mt-3 rounded-lg bg-[#f5f1e8] p-2.5 text-[11px] leading-relaxed text-[#4b5756]">
             Harga yang tercantum hanya untuk lensa.
-            Jenis lensa final dipilih di langkah kedua
+            Jenis lensa final dipilih pada form
             pemesanan.
           </p>
         )}
 
-        <div className="mt-auto flex items-center justify-between border-t border-[#f0f4f3] pt-4">
-          <span className="rounded-full bg-[#111817] px-3.5 py-1.5 text-xs font-bold text-white">
-            {rupiah.format(lens.price)}
-          </span>
+        {/* HARGA DAN TOMBOL */}
+        <div className="mt-auto pt-4">
+          <div className="flex items-center justify-between gap-2 border-t border-[#f0f4f3] pt-4">
 
-          <div className="flex items-center gap-2">
-            {/* Tombol informasi lensa */}
-            <button
-              type="button"
-              aria-label={`Info ${lens.name}`}
-              aria-expanded={showInfo}
-              onClick={() => setShowInfo((v) => !v)}
-              className="flex size-8 items-center justify-center rounded-full bg-[#ecf4f2] text-[#0F4C4A] transition-colors hover:bg-[#dcebe7]"
-            >
-              <Info size={15} />
-            </button>
+            <span className="rounded-full bg-[#111817] px-3.5 py-1.5 text-xs font-bold text-white">
+              {rupiah.format(lens.price)}
+            </span>
 
-            {/* Tombol pilih lensa */}
-            <button
-              type="button"
-              aria-label={`Pilih ${lens.name}`}
-              onClick={() => onChoose(lens)}
-              className="flex size-8 items-center justify-center rounded-full bg-[#0F4C4A] text-white shadow-sm transition-all hover:bg-[#155a57] active:scale-95"
-            >
-              <ArrowRight size={16} />
-            </button>
+            <div className="flex items-center gap-2">
+
+              {/* TOMBOL INFORMASI */}
+              <button
+                type="button"
+                aria-label={`Info ${lens.name}`}
+                aria-expanded={showInfo}
+                onClick={() => setShowInfo((v) => !v)}
+                className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-[#ecf4f2] text-[#0F4C4A] transition-colors hover:bg-[#dcebe7]"
+              >
+                <Info size={15} />
+              </button>
+
+              {/* TOMBOL PILIH LENSA */}
+              <button
+                type="button"
+                aria-label={`Pilih ${lens.name}`}
+                onClick={() => onChoose(lens)}
+                className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-[#0F4C4A] text-white shadow-sm transition-all hover:bg-[#155a57] active:scale-95"
+              >
+                <ArrowRight size={16} />
+              </button>
+
+            </div>
           </div>
         </div>
       </div>
@@ -122,14 +131,13 @@ function LensCard({
   );
 }
 
-// Halaman utama lensa
+// HALAMAN UTAMA LENSA
 export default function LensPageContent() {
   const router = useRouter();
 
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [imageError, setImageError] = useState(false);
 
-  // Navigasi ke halaman pemesanan
+  // NAVIGASI PEMESANAN LENSA SAJA
   function handleChooseLens(lens: LensType) {
     router.push(
       `/lensa/pesan?jenis=${encodeURIComponent(lens.name)}`
@@ -137,13 +145,18 @@ export default function LensPageContent() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f5f1e8] pb-20 pt-28">
-      <div className="mx-auto max-w-6xl px-6 sm:px-8">
+    <main className="min-h-screen w-full bg-[#f5f1e8] pb-20 pt-24 sm:pt-28">
+
+      {/* CONTAINER FULL WIDTH */}
+      <div className="w-full px-4 sm:px-8 lg:px-12">
 
         {/* HERO SECTION */}
-        <section className="grid items-center gap-10 lg:grid-cols-2">
-          <div>
-            {/* Breadcrumb */}
+        <section className="grid w-full items-center gap-8 lg:grid-cols-2 lg:gap-12">
+
+          {/* KONTEN HERO */}
+          <div className="min-w-0">
+
+            {/* BREADCRUMB */}
             <nav className="mb-6 flex items-center gap-2 text-xs text-[#6b7473]">
               <Link
                 href="/"
@@ -159,40 +172,42 @@ export default function LensPageContent() {
               </span>
             </nav>
 
-            {/* Judul */}
+            {/* JUDUL */}
             <h1 className="font-serif text-4xl font-bold leading-tight tracking-tight text-[#1C2524] sm:text-5xl">
               Ganti lensa kacamata Anda
             </h1>
 
-            <p className="mt-5 max-w-md text-sm leading-relaxed text-[#4b5756] sm:text-base">
+            {/* DESKRIPSI */}
+            <p className="mt-5 text-sm leading-relaxed text-[#4b5756] sm:text-base">
               Sudah punya frame? Pesan lensa baru sesuai
               resep Anda. Lensa dikirim bulat, siap
               dipasang di optik pilihan Anda.
             </p>
 
-            {/* Tombol pemesanan */}
+            {/* TOMBOL PEMESANAN */}
             <div className="mt-7 flex flex-wrap gap-3">
 
-              {/* Pesan lensa saja */}
+              {/* PESAN LENSA SAJA */}
               <Link
                 href="/lensa/pesan"
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#0F4C4A] px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#155a57]"
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#0F4C4A] px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#155a57]"
               >
                 <Eye size={16} />
                 Pesan lensa saja
               </Link>
 
-              {/* Pilih frame dan lensa */}
+              {/* PILIH FRAME + LENSA */}
               <Link
-                href="/katalog"
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#E4DFD5] bg-white px-5 text-sm font-semibold text-[#1C2524] transition-colors hover:bg-[#faf8f3]"
+                href="/lensa/paket"
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#E4DFD5] bg-white px-5 text-sm font-semibold text-[#1C2524] transition-colors hover:bg-[#ecf4f2]"
               >
                 <Glasses size={16} />
                 Pilih frame + lensa
               </Link>
+
             </div>
 
-            {/* Link katalog */}
+            {/* LINK KATALOG FRAME */}
             <p className="mt-6 text-xs text-[#6b7473]">
               Hanya ingin membeli frame?{" "}
               <Link
@@ -204,40 +219,21 @@ export default function LensPageContent() {
             </p>
           </div>
 
-          {/* Gambar hero */}
-          <div className="overflow-hidden rounded-2xl shadow-lg">
-            {!imageError ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src="https://lh3.googleusercontent.com/aida/ALJJyrAemUXyL03lArEamVFARRS6gg_k7evImVn2lsGvUGdSbzxbgLzaS2hjgab-DRf5tl4KkkOZLVRFf6MJEKOa5mVLDAZqjTNprSCUobEN80B1x610NUuuIU0Hf0L-AeU5e4AsiQ2deFkOYkpLEy35qzRl5azCjs4b7AehBhiKwzrjCS8ItH2rf9FBcX93PObuDWikSi3QJHHvP8DJ6OZMcIsEw6W1Z2IHkGwzePViadiW"
-                alt="Lensa kacamata optik presisi"
-                className="aspect-[4/3] w-full object-cover"
-                onError={() => setImageError(true)}
-              />
-            ) : (
-              <div className="flex aspect-[4/3] w-full flex-col items-center justify-center bg-[#dcebe7] p-8">
-                <div className="flex size-36 items-center justify-center rounded-full bg-white/70 shadow-inner">
-                  <Glasses
-                    size={80}
-                    strokeWidth={1}
-                    className="text-[#0F4C4A]"
-                  />
-                </div>
-
-                <h2 className="mt-6 text-center font-serif text-2xl font-bold text-[#0F4C4A]">
-                  Lensa Kacamata Presisi
-                </h2>
-
-                <p className="mt-2 text-center text-sm text-[#4b5756]">
-                  Kenyamanan penglihatan sesuai resep Anda.
-                </p>
-              </div>
-            )}
+          {/* GAMBAR HERO BARU */}
+          <div className="relative aspect-[4/3] w-full min-w-0 overflow-hidden rounded-2xl bg-[#dcebe7] shadow-lg">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/image/frames/lensa.png"
+              alt="Lensa optik transparan Optik ABC"
+              className="h-full w-full object-cover"
+            />
           </div>
+
         </section>
 
         {/* INFORMASI PEMESANAN */}
-        <div className="mt-10 flex items-start gap-3 rounded-xl border border-[#E4DFD5] bg-[#efe9dc] p-4 text-xs leading-relaxed text-[#4b5756]">
+        <div className="mt-10 flex w-full items-start gap-3 rounded-xl border border-[#E4DFD5] bg-[#efe9dc] p-4 text-xs leading-relaxed text-[#4b5756] sm:p-5">
+
           <Info
             size={16}
             className="mt-0.5 shrink-0 text-[#0F4C4A]"
@@ -247,22 +243,24 @@ export default function LensPageContent() {
             <strong>Khusus pemesanan Lensa Saja:</strong>{" "}
             Lensa dikirim bulat belum dipotong.
             Pemotongan dan pemasangan ke frame dilakukan
-            di optik pilihan Anda. (Jika pesan Paket
-            Frame + Lensa, lensa sudah dipotong presisi
-            dan siap pakai).
+            di optik pilihan Anda. Jika pesan Paket
+            Frame + Lensa, lensa dipotong dan dipasang
+            pada frame setelah pemeriksaan oleh optik.
           </p>
+
         </div>
 
         {/* JENIS LENSA */}
         <section
-          className="mt-16 scroll-mt-28"
+          className="mt-14 w-full scroll-mt-28 sm:mt-16"
           id="jenis-lensa"
         >
           <h2 className="font-serif text-3xl font-bold text-[#1C2524]">
             Jenis Lensa
           </h2>
 
-          <div className="mt-6 grid gap-6 md:grid-cols-3">
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+
             {lensTypes.map((lens) => (
               <LensCard
                 key={lens.id}
@@ -270,28 +268,36 @@ export default function LensPageContent() {
                 onChoose={handleChooseLens}
               />
             ))}
+
           </div>
 
           <p className="mt-4 text-xs text-[#6b7473]">
-            Jenis lensa dipilih di langkah kedua.
+            Jenis lensa dipilih pada form pemesanan.
           </p>
         </section>
 
         {/* FAQ SECTION */}
-        <section className="mt-20 grid gap-10 lg:grid-cols-2">
-          <div>
+        <section className="mt-16 grid w-full gap-8 border-t border-[#E4DFD5] pt-12 lg:mt-20 lg:grid-cols-2 lg:gap-12">
+
+          {/* JUDUL FAQ */}
+          <div className="min-w-0">
+
             <h2 className="font-serif text-3xl font-bold leading-tight text-[#1C2524] sm:text-4xl">
               Ada pertanyaan? Kami siap membantu.
             </h2>
 
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#4b5756]">
+            <p className="mt-4 text-sm leading-relaxed text-[#4b5756]">
               Punya pertanyaan seputar pemesanan lensa
-              saja, resep kacamata, atau pemasangan ke
-              frame lama Anda? Temukan jawabannya di sini.
+              saja, paket frame dan lensa, resep kacamata,
+              atau pemasangan ke frame lama Anda?
+              Temukan jawabannya di sini.
             </p>
+
           </div>
 
-          <div>
+          {/* DAFTAR PERTANYAAN */}
+          <div className="min-w-0">
+
             {faqs.map((faq, i) => {
               const open = openFaq === i;
 
@@ -306,7 +312,7 @@ export default function LensPageContent() {
                     onClick={() =>
                       setOpenFaq(open ? null : i)
                     }
-                    className="group flex w-full items-center justify-between text-left"
+                    className="group flex w-full cursor-pointer items-center justify-between text-left"
                   >
                     <span className="pr-4 text-base font-semibold text-[#1C2524] transition-colors group-hover:text-[#0F4C4A]">
                       {faq.question}
@@ -329,6 +335,7 @@ export default function LensPageContent() {
                 </div>
               );
             })}
+
           </div>
         </section>
 
