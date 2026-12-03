@@ -299,7 +299,7 @@ export default function CatalogPageContent({ initial }: { initial?: InitialFilte
             </div>
 
             {filtered.length > 0 ? (
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 {filtered.map((frame) => (
                   <FrameCard key={frame.id} frame={frame} />
                 ))}
