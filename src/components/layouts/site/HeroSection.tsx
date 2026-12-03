@@ -54,7 +54,7 @@ export default function HeroSection() {
             </Link>
             <Link
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-semibold text-white transition-colors hover:bg-white/20 sm:h-12 sm:px-6 sm:text-sm"
-              href="#frame"
+              href="/katalog"
             >
               Explore Frame
               <ArrowRight aria-hidden="true" className="size-3.5 sm:size-4" />

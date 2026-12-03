@@ -4,12 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Menu, ScanFace, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 
 const navigation = [
-  { label: "Beranda", href: "/#home" },
-  { label: "Frame", href: "/#frame" },
-  { label: "Lensa", href: "/#lensa" },
-  { label: "Face Match", href: "/#face-match", hasIcon: true },
+  { label: "Beranda", href: "/#home", match: (p: string) => p === "/" },
+  { label: "Frame", href: "/katalog", match: (p: string) => p.startsWith("/katalog") },
+  { label: "Lensa", href: "/lensa", match: (p: string) => p.startsWith("/lensa") },
+  { label: "Face Match", href: "/#face-match", hasIcon: true, match: () => false },
 ];
 
 function FaceMatchIcon() {
@@ -19,6 +20,7 @@ function FaceMatchIcon() {
 export default function SiteNavbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
     const updateScrollState = () => setIsScrolled(window.scrollY > 12);
@@ -29,7 +31,7 @@ export default function SiteNavbar() {
     return () => window.removeEventListener("scroll", updateScrollState);
   }, []);
 
-  const headerStyle = isScrolled
+  const headerStyle = isScrolled || pathname !== "/"
     ? "border-white/10 bg-primary-dark/70 py-1.5 shadow-lg shadow-black/10 backdrop-blur-xl"
     : "border-transparent bg-transparent py-2";
 
