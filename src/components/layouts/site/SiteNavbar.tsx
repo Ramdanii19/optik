@@ -31,9 +31,11 @@ export default function SiteNavbar() {
     return () => window.removeEventListener("scroll", updateScrollState);
   }, []);
 
-  const headerStyle = isScrolled || pathname !== "/"
-    ? "border-white/10 bg-primary-dark/70 py-1.5 shadow-lg shadow-black/10 backdrop-blur-xl"
-    : "border-transparent bg-transparent py-2";
+  const headerStyle = isScrolled
+    ? "border-white/10 bg-primary-dark/70 py-2.5 shadow-lg shadow-black/10 backdrop-blur-xl"
+    : pathname !== "/"
+      ? "border-white/10 bg-primary-dark py-3 shadow-lg shadow-black/10 backdrop-blur-xl"
+      : "border-transparent bg-transparent py-3";
 
   return (
     <header
