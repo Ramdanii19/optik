@@ -18,3 +18,5 @@ export default function AdminOrderInputPage() {
     </Suspense>
   );
 }
+
+export const instant = false;

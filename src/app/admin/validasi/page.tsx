@@ -18,3 +18,5 @@ export default function AdminValidationPage() {
     </Suspense>
   );
 }
+
+export const instant = false;

@@ -1,83 +1,27 @@
-
-export interface StoreInformation {
+export interface StoreProfile {
   name: string;
-  email: string;
-  phone: string;
+  branch: string;
   address: string;
-  description: string;
+  phone: string;
+  license: string;
+  hours: string;
 }
 
-export interface AdminProfile {
+export interface Staff {
+  id: string;
   name: string;
-  email: string;
+  role: string;
+  phone: string;
+  shift: "Shift Pagi" | "Shift Siang" | "Full Shift";
+  active: boolean;
 }
 
-export interface OperatingHours {
-  open: string;
-  close: string;
-  days: string[];
+export interface Settings {
+  profile: StoreProfile;
+  showStamp: boolean;
+  onlineOrders: boolean;
+  lensService: boolean;
+  waReady: boolean;
+  waReminder: boolean;
+  waAlert: boolean;
 }
-
-export interface NotificationPreferences {
-  newOrder: boolean;
-  prescriptionValidation: boolean;
-  laboratoryUpdate: boolean;
-  completedOrder: boolean;
-}
-
-export interface SystemPreferences {
-  showOrderSummary: boolean;
-  showValidationReminder: boolean;
-  showLabReminder: boolean;
-}
-
-export interface AdminSettingsData {
-  store: StoreInformation;
-  profile: AdminProfile;
-  operatingHours: OperatingHours;
-  notifications: NotificationPreferences;
-  system: SystemPreferences;
-}
-
-export const defaultAdminSettings: AdminSettingsData = {
-  store: {
-    name: "Optik ABC",
-    email: "",
-    phone: "",
-    address: "",
-    description:
-      "Toko optik yang menyediakan frame dan lensa kacamata.",
-  },
-
-  profile: {
-    name: "Admin Toko",
-    email: "",
-  },
-
-  operatingHours: {
-    open: "08:00",
-    close: "21:00",
-    days: [
-      "Senin",
-      "Selasa",
-      "Rabu",
-      "Kamis",
-      "Jumat",
-      "Sabtu",
-      "Minggu",
-    ],
-  },
-
-  notifications: {
-    newOrder: true,
-    prescriptionValidation: true,
-    laboratoryUpdate: true,
-    completedOrder: true,
-  },
-
-  system: {
-    showOrderSummary: true,
-    showValidationReminder: true,
-    showLabReminder: true,
-  },
-};

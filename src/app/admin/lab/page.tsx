@@ -18,3 +18,5 @@ export default function AdminLabPage() {
     </Suspense>
   );
 }
+
+export const instant = false;

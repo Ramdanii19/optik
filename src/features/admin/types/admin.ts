@@ -1,38 +1,50 @@
+export type OrderStatus = "perlu-dicek" | "revisi" | "sedang-dibuat" | "siap" | "selesai";
+export type OrderType = "frame-lensa" | "lensa" | "frame";
 
-export type OrderStatus =
-  | "Baru"
-  | "Perlu Validasi"
-  | "Proses Lab"
-  | "Siap Kirim"
-  | "Selesai";
-
-export type ValidationStatus =
-  | "Belum Dicek"
-  | "Perlu Revisi"
-  | "Valid";
-
-export interface EyePrescription {
+export interface Eye {
   sph: string;
   cyl: string;
   axis: string;
   add: string;
-}
-
-export interface Prescription {
-  od: EyePrescription;
-  os: EyePrescription;
   pd: string;
 }
 
-export interface AdminOrder {
-  id: string;
-  customer: string;
-  phone: string;
-  product: string;
-  date: string;
+export interface Rx {
+  od: Eye; // mata kanan
+  os: Eye; // mata kiri
+}
+
+export interface LabProgress {
+  table: 1 | 2;
+  step: number; // jumlah tahap yang sudah selesai (0-4)
+  qc: boolean[];
+}
+
+export interface Order {
+  id: string; // nomor nota
+  createdAt: string; // ISO
+  customerId: string;
+  type: OrderType;
+  frame: string;
+  lens: string;
+  total: number;
   status: OrderStatus;
-  validation: ValidationStatus;
-  notes: string;
-  prescription: Prescription | null;
-  labStage: number;
+  rx?: Rx;
+  doctor?: string;
+  note?: string;
+  photo?: string; // data URL foto resep
+  lab: LabProgress;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+}
+
+export interface Notification {
+  id: string;
+  orderId: string;
+  message: string;
+  read: boolean;
 }
