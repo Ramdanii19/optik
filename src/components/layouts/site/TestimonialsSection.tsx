@@ -13,6 +13,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { reviews } from "@/features/reviews/data/reviews";
+import SectionHeading from "@/components/custom-ui/SectionHeading";
 
 function getCardOffset(track: HTMLDivElement, card: Element) {
   return (
@@ -138,44 +139,34 @@ export default function TestimonialsSection() {
       className="bg-page px-5 py-16 sm:px-8 sm:py-20 lg:px-10 lg:py-24"
       id="testimonials"
     >
-      <div className="mb-8 flex flex-col gap-6 lg:mb-10 lg:flex-row lg:items-end lg:justify-between">
-        <div className="max-w-3xl">
-          <p className="text-xs font-semibold tracking-[0.18em] text-accent-amber">
-            TESTIMONI
-          </p>
-          <h2
-            className="mt-2 font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl"
-            id="testimonials-heading"
-          >
-            Cerita Pengguna Kacamata
-          </h2>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            Lima contoh ulasan untuk pratinjau tampilan. Ganti dengan ulasan
-            pelanggan asli sebelum dipublikasikan.
-          </p>
-        </div>
-
-        <div className="flex w-fit items-center gap-3 rounded-2xl border border-border-light bg-white px-4 py-3 shadow-sm">
-          <div
-            aria-label="Rating contoh lima bintang"
-            className="flex gap-0.5 text-accent-gold"
-          >
-            {Array.from({ length: 5 }, (_, index) => (
-              <Star
-                aria-hidden="true"
-                className="size-4 fill-current"
-                key={index}
-              />
-            ))}
+      <SectionHeading
+        id="testimonials-heading"
+        eyebrow="TESTIMONI"
+        title="Cerita Pengguna Kacamata"
+        className="mb-8 items-start gap-6 text-left md:flex-col md:items-start lg:mb-10 lg:flex-row lg:items-end lg:justify-between"
+        action={
+          <div className="flex w-fit items-center gap-3 rounded-2xl border border-border-light bg-white px-4 py-3 shadow-sm">
+            <div
+              aria-label="Rating contoh lima bintang"
+              className="flex gap-0.5 text-accent-gold"
+            >
+              {Array.from({ length: 5 }, (_, index) => (
+                <Star
+                  aria-hidden="true"
+                  className="size-4 fill-current"
+                  key={index}
+                />
+              ))}
+            </div>
+            <div className="border-l border-border-light pl-3">
+              <p className="text-sm font-bold text-ink">{averageRating} / 5.0</p>
+              <p className="text-[10px] text-muted-foreground">
+                Rating contoh · 5 ulasan
+              </p>
+            </div>
           </div>
-          <div className="border-l border-border-light pl-3">
-            <p className="text-sm font-bold text-ink">{averageRating} / 5.0</p>
-            <p className="text-[10px] text-muted-foreground">
-              Rating contoh · 5 ulasan
-            </p>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       <div
         aria-label="Carousel contoh testimoni"

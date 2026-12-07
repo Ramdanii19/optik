@@ -15,6 +15,7 @@ import {
 
 import { frames, type Frame } from "@/features/catalog/data/frames";
 import FrameCard from "@/features/catalog/components/FrameCard";
+import SectionHeading from "@/components/custom-ui/SectionHeading";
 
 const rupiah = new Intl.NumberFormat("id-ID", {
   style: "currency",
@@ -208,7 +209,7 @@ export default function FrameDetailContent({
     .slice(0, 4);
 
   return (
-    <main className="mx-auto max-w-[1240px] px-4 pb-20 pt-24 sm:px-6 lg:px-8">
+    <main className="w-full px-4 pb-20 pt-24 sm:px-8 lg:px-12">
 
       {/* BREADCRUMB */}
       <nav className="flex flex-wrap items-center gap-2 pb-8 pt-3 text-xs text-gray-500">
@@ -728,29 +729,19 @@ export default function FrameDetailContent({
       {/* ======================================= */}
 
       <section className="mt-16 border-t border-gray-100 pt-10">
-
-        {/* Judul section */}
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="font-serif text-2xl font-bold text-gray-900">
-              Frame Serupa
-            </h2>
-
-            <p className="mt-1 text-xs text-gray-500">
-              Rekomendasi model dan proporsi serupa untuk
-              referensi Anda
-            </p>
-          </div>
-
-          {/* Link menuju katalog */}
-          <Link
-            href="/katalog"
-            className="flex items-center gap-1 text-xs font-semibold text-[#0F4C4A] transition-colors hover:underline"
-          >
-            Lihat Semua Katalog
-            <ArrowRight size={14} />
-          </Link>
-        </div>
+        <SectionHeading
+          eyebrow="REKOMENDASI UNTUK ANDA"
+          title="Frame Serupa"
+          action={
+            <Link
+              href="/katalog"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-main transition-colors hover:text-accent-amber"
+            >
+              Lihat Semua Katalog
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          }
+        />
 
         {/* GRID FRAME SERUPA */}
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
