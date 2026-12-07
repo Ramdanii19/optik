@@ -30,7 +30,7 @@ export default function FaceMatchSection() {
         <div className="mt-7 flex flex-wrap justify-center gap-3 lg:justify-start">
           <Link
             className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-gold px-4 text-xs font-semibold text-primary-dark transition-colors hover:bg-white sm:h-12 sm:px-6 sm:text-sm"
-            href="#face-match"
+            href="/face-match"
           >
             <ScanFace aria-hidden="true" className="size-3.5 sm:size-4" />
             Face Match

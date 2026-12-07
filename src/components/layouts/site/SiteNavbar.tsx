@@ -10,7 +10,12 @@ const navigation = [
   { label: "Beranda", href: "/#home", match: (p: string) => p === "/" },
   { label: "Frame", href: "/katalog", match: (p: string) => p.startsWith("/katalog") },
   { label: "Lensa", href: "/lensa", match: (p: string) => p.startsWith("/lensa") },
-  { label: "Face Match", href: "/#face-match", hasIcon: true, match: () => false },
+  {
+    label: "Face Match",
+    href: "/face-match",
+    hasIcon: true,
+    match: (p: string) => p.startsWith("/face-match"),
+  },
 ];
 
 function FaceMatchIcon() {

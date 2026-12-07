@@ -83,7 +83,7 @@ export default function CatalogFiltersSidebar({
           onReset={onResetShapes}
         >
           <Link
-            href="/"
+            href="/face-match"
             className="mt-3.5 flex items-start gap-2 rounded-xl border border-[#0F4C4A]/10 bg-[#ecf4f2] p-2.5 transition-colors hover:bg-[#e0ece9]"
           >
             <ScanFace size={17} className="mt-0.5 shrink-0 text-[#0F4C4A]" />
