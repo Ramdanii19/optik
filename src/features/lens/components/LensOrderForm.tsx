@@ -207,32 +207,7 @@ export default function LensOrderForm() {
 
     return (
         <main className="min-h-screen bg-[#F8F9FA] text-gray-900">
-            <div className="mx-auto max-w-[1240px] px-4 py-10 sm:px-6 lg:px-8">
-
-                {/* BREADCRUMB */}
-                <nav className="mb-4 flex flex-wrap items-center gap-2 text-sm text-gray-500">
-                    <Link href="/" className="hover:text-[#0F4C4A]">
-                        Beranda
-                    </Link>
-                    <span>/</span>
-                    <Link href="/lensa" className="hover:text-[#0F4C4A]">
-                        Lensa
-                    </Link>
-                    <span>/</span>
-                    <span className="font-semibold text-[#0F4C4A]">
-                        Pesan Lensa Saja
-                    </span>
-                </nav>
-
-                <h1 className="font-serif text-3xl font-medium md:text-4xl">
-                    Pesan Lensa Kacamata
-                </h1>
-
-                <p className="mt-3 max-w-3xl text-sm leading-relaxed text-gray-500">
-                    Lensa dibuat sesuai resep dan dikirim dalam bentuk
-                    bulat utuh, siap dipotong dan dipasang pada frame
-                    Anda di optik terdekat.
-                </p>
+            <div className="w-full px-4 pb-20 pt-16 sm:px-8 sm:pt-20 lg:px-12">
 
                 <OrderStepper
                     steps={steps}

@@ -274,42 +274,7 @@ export default function FrameLensOrderForm() {
 
   return (
     <main className="min-h-screen w-full bg-[#F8F9FA] text-[#1C2524]">
-      <div className="w-full px-4 pb-20 pt-10 sm:px-8 lg:px-12">
-
-        {/* BREADCRUMB */}
-
-        <nav className="mb-4 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-          <Link href="/" className="hover:text-[#0F4C4A]">
-            Beranda
-          </Link>
-
-          <span>/</span>
-
-          <Link
-            href="/lensa"
-            className="hover:text-[#0F4C4A]"
-          >
-            Lensa
-          </Link>
-
-          <span>/</span>
-
-          <span className="font-semibold text-[#0F4C4A]">
-            Pesan Paket Frame + Lensa
-          </span>
-        </nav>
-
-        {/* HEADER */}
-
-        <h1 className="font-serif text-3xl font-bold md:text-4xl">
-          Pesan Frame &amp; Lensa Kacamata
-        </h1>
-
-        <p className="mt-3 max-w-3xl text-sm leading-relaxed text-gray-500">
-          Pilih frame pilihan Anda dan padukan dengan lensa
-          optik terkalibrasi presisi sesuai resep dokter
-          atau hasil pemeriksaan mata Anda.
-        </p>
+      <div className="w-full px-4 pb-20 pt-16 sm:px-8 sm:pt-20 lg:px-12">
 
         <OrderStepper
           steps={steps}
