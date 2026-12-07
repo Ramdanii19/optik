@@ -404,7 +404,7 @@ export default function AdminDashboard() {
 
             <p className="mt-2 text-xs text-slate-500">
               Mode pengembangan: data masih menggunakan
-              data simulasi frontend.
+              data simulasi.
             </p>
           </div>
         </div>

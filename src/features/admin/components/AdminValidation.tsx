@@ -837,7 +837,7 @@ function ValidationEditor({
 
               <p className="mt-1 text-xs leading-relaxed text-emerald-700">
                 Data telah memenuhi aturan
-                pemeriksaan frontend.
+                pemeriksaan.
                 Cocokkan kembali dengan resep
                 asli sebelum mengonfirmasi.
               </p>

@@ -504,7 +504,7 @@ export default function AdminOrderInput() {
 
           <p className="mt-2 text-xs text-slate-500">
             Mode pengembangan: ekstraksi masih
-            menggunakan simulasi frontend,
+            menggunakan simulasi,
             belum terhubung ke layanan AI.
           </p>
         </div>
