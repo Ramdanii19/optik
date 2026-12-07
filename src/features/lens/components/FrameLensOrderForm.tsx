@@ -9,63 +9,24 @@ import {
   Glasses,
   ShoppingBag,
   Upload,
-  Info,
   Truck,
   Settings,
 } from "lucide-react";
 
 import { frames } from "@/features/catalog/data/frames";
-
-const lensOptions = [
-  {
-    id: "single_vision",
-    name: "Single Vision Standar",
-    badge: "DASAR",
-    description: "Lensa satu fokus untuk penglihatan harian.",
-    price: 0,
-  },
-  {
-    id: "blue_light",
-    name: "Anti-Radiasi Blue Light",
-    badge: "REKOMENDASI",
-    description: "Lensa dengan filter cahaya biru.",
-    price: 180000,
-  },
-  {
-    id: "photochromic",
-    name: "Photochromic",
-    badge: "TRANSISI",
-    description: "Bening di dalam ruangan dan menggelap saat terkena UV.",
-    price: 250000,
-  },
-];
-
-const steps = [
-  {
-    title: "Isi Resep Mata",
-    subtitle: "Parameter visus & PD",
-  },
-  {
-    title: "Pilih Frame",
-    subtitle: "Koleksi frame terpilih / ganti frame",
-  },
-  {
-    title: "Ringkasan & Pembayaran",
-    subtitle: "Verifikasi resep & checkout",
-  },
-];
-
-type Eye = "od" | "os";
-type Field = "sph" | "cyl" | "axis" | "add";
-
-const fields: Field[] = ["sph", "cyl", "axis", "add"];
-
-const emptyPrescription = {
-  sph: "",
-  cyl: "",
-  axis: "",
-  add: "",
-};
+import PrescriptionTable, {
+  emptyPrescription,
+  prescriptionFields as fields,
+  type Eye,
+  type PrescriptionField,
+  type PrescriptionValues,
+} from "@/features/lens/components/PrescriptionTable";
+import OrderStepper from "@/features/lens/components/OrderStepper";
+import PupilDistanceFields from "@/features/lens/components/PupilDistanceFields";
+import {
+  frameLensOptions as lensOptions,
+  frameLensSteps as steps,
+} from "@/features/lens/data/orderForms";
 
 const cardClass =
   "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7";
@@ -90,7 +51,7 @@ export default function FrameLensOrderForm() {
     "manual"
   );
 
-  const [prescription, setPrescription] = useState({
+  const [prescription, setPrescription] = useState<PrescriptionValues>({
     od: { ...emptyPrescription },
     os: { ...emptyPrescription },
   });
@@ -163,7 +124,7 @@ export default function FrameLensOrderForm() {
 
   function updatePrescription(
     eye: Eye,
-    field: Field,
+    field: PrescriptionField,
     value: string
   ) {
     setPrescription((previous) => ({
@@ -177,7 +138,7 @@ export default function FrameLensOrderForm() {
 
   function changePower(
     eye: Eye,
-    field: Field,
+    field: PrescriptionField,
     amount: number
   ) {
     const current =
@@ -350,50 +311,13 @@ export default function FrameLensOrderForm() {
           atau hasil pemeriksaan mata Anda.
         </p>
 
-        {/* STEPPER */}
-
-        <div className="my-8 grid gap-2 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm md:grid-cols-3">
-
-          {steps.map((item, index) => (
-            <button
-              key={item.title}
-              type="button"
-              disabled={index + 1 > step || finished}
-              onClick={() => goToStep(index + 1)}
-              className={`flex items-center gap-4 rounded-xl border p-4 text-left transition ${
-                step === index + 1
-                  ? "border-[#0F4C4A]/30 bg-[#0F4C4A]/5"
-                  : "border-transparent"
-              }`}
-            >
-              <span
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                  step > index + 1
-                    ? "bg-emerald-100 text-emerald-700"
-                    : step === index + 1
-                    ? "bg-[#0F4C4A] text-white"
-                    : "bg-gray-100 text-gray-400"
-                }`}
-              >
-                {step > index + 1 ? (
-                  <Check size={18} />
-                ) : (
-                  index + 1
-                )}
-              </span>
-
-              <div>
-                <p className="text-sm font-bold">
-                  {item.title}
-                </p>
-
-                <p className="mt-1 text-xs text-gray-500">
-                  {item.subtitle}
-                </p>
-              </div>
-            </button>
-          ))}
-        </div>
+        <OrderStepper
+          steps={steps}
+          currentStep={step}
+          finished={finished}
+          variant="frame-lens"
+          onStepSelect={goToStep}
+        />
 
         {finished ? (
 
@@ -709,271 +633,27 @@ export default function FrameLensOrderForm() {
 
                       <>
 
-                        <div className="overflow-x-auto">
+                        <PrescriptionTable
+                          prescription={prescription}
+                          onPrescriptionChange={updatePrescription}
+                          onPowerChange={changePower}
+                          eyeCellClassName="whitespace-nowrap p-3"
+                          showAxisNoticeIcon
+                        />
 
-                          <table className="w-full min-w-[600px] text-sm">
-
-                            <thead className="bg-gray-50 text-xs text-gray-500">
-
-                              <tr>
-                                <th className="p-3 text-left">
-                                  MATA
-                                </th>
-
-                                {fields.map((field) => (
-                                  <th
-                                    key={field}
-                                    className="p-3 uppercase"
-                                  >
-                                    {field}
-                                  </th>
-                                ))}
-                              </tr>
-
-                            </thead>
-
-                            <tbody>
-
-                              {(["od", "os"] as Eye[]).map(
-                                (eye) => (
-
-                                  <tr
-                                    key={eye}
-                                    className="border-b border-gray-100"
-                                  >
-
-                                    <td className="whitespace-nowrap p-3 font-semibold">
-
-                                      <span className="mr-2 rounded-full bg-emerald-100 px-2 py-1 text-xs text-[#0F4C4A]">
-                                        {eye === "od" ? "R" : "L"}
-                                      </span>
-
-                                      {eye === "od"
-                                        ? "OD (Kanan)"
-                                        : "OS (Kiri)"}
-
-                                    </td>
-
-                                    {fields.map((field) => (
-
-                                      <td
-                                        key={field}
-                                        className="p-2"
-                                      >
-
-                                        <div className="flex items-center justify-center rounded-lg border border-gray-200">
-
-                                          {field !== "axis" && (
-
-                                            <button
-                                              type="button"
-                                              aria-label={`Kurangi ${eye} ${field}`}
-                                              onClick={() =>
-                                                changePower(
-                                                  eye,
-                                                  field,
-                                                  -0.25
-                                                )
-                                              }
-                                              className="px-2 py-2 hover:bg-gray-100"
-                                            >
-                                              −
-                                            </button>
-
-                                          )}
-
-                                          <input
-                                            aria-label={`${eye} ${field}`}
-                                            type={
-                                              field === "axis"
-                                                ? "number"
-                                                : "text"
-                                            }
-                                            inputMode={
-                                              field === "axis"
-                                                ? "numeric"
-                                                : "decimal"
-                                            }
-                                            min={
-                                              field === "axis"
-                                                ? 1
-                                                : undefined
-                                            }
-                                            max={
-                                              field === "axis"
-                                                ? 180
-                                                : undefined
-                                            }
-                                            value={
-                                              prescription[eye][field]
-                                            }
-                                            placeholder={
-                                              field === "axis"
-                                                ? "°"
-                                                : "0.00"
-                                            }
-                                            onChange={(event) =>
-                                              updatePrescription(
-                                                eye,
-                                                field,
-                                                event.target.value
-                                              )
-                                            }
-                                            className="w-14 bg-transparent py-2 text-center font-semibold outline-none"
-                                          />
-
-                                          {field !== "axis" && (
-
-                                            <button
-                                              type="button"
-                                              aria-label={`Tambah ${eye} ${field}`}
-                                              onClick={() =>
-                                                changePower(
-                                                  eye,
-                                                  field,
-                                                  0.25
-                                                )
-                                              }
-                                              className="px-2 py-2 hover:bg-gray-100"
-                                            >
-                                              +
-                                            </button>
-
-                                          )}
-
-                                        </div>
-                                      </td>
-
-                                    ))}
-
-                                  </tr>
-
-                                )
-                              )}
-
-                            </tbody>
-                          </table>
-
-                        </div>
-
-                        <div className="mt-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-
-                          <Info
-                            size={16}
-                            className="shrink-0"
-                          />
-
-                          AXIS wajib diisi jika nilai CYL
-                          tidak nol (rentang 1°–180°).
-
-                        </div>
-
-                        {/* PD */}
-
-                        <div className="mt-6 rounded-2xl border border-gray-200 bg-gray-50 p-5">
-
-                          <h3 className="font-bold">
-                            Jarak Titik Pupil (PD)
-                          </h3>
-
-                          <p className="mb-5 mt-2 text-xs text-gray-500">
-                            Masukkan jarak pupil sesuai hasil pemeriksaan.
-                          </p>
-
-                          {totalPdMode ? (
-
-                            <label className="block">
-
-                              <span className="mb-2 block text-sm font-semibold">
-                                Total PD (mm)
-                              </span>
-
-                              <input
-                                type="number"
-                                step="0.5"
-                                min="0"
-                                value={pdTotal}
-                                onChange={(event) =>
-                                  setPdTotal(event.target.value)
-                                }
-                                placeholder="Contoh: 62"
-                                className={inputClass}
-                              />
-
-                            </label>
-
-                          ) : (
-
-                            <div className="grid gap-4 sm:grid-cols-2">
-
-                              <label>
-
-                                <span className="mb-2 block text-sm font-semibold">
-                                  PD Mata Kanan (mm)
-                                </span>
-
-                                <input
-                                  type="number"
-                                  min="0"
-                                  step="0.5"
-                                  value={pdRight}
-                                  onChange={(event) =>
-                                    setPdRight(event.target.value)
-                                  }
-                                  placeholder="Contoh: 31"
-                                  className={inputClass}
-                                />
-
-                              </label>
-
-                              <label>
-
-                                <span className="mb-2 block text-sm font-semibold">
-                                  PD Mata Kiri (mm)
-                                </span>
-
-                                <input
-                                  type="number"
-                                  min="0"
-                                  step="0.5"
-                                  value={pdLeft}
-                                  onChange={(event) =>
-                                    setPdLeft(event.target.value)
-                                  }
-                                  placeholder="Contoh: 31"
-                                  className={inputClass}
-                                />
-
-                              </label>
-
-                            </div>
-
-                          )}
-
-                          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
-
-                            <strong className="text-[#0F4C4A]">
-                              Total PD: {totalPD.toFixed(1)} mm
-                            </strong>
-
-                            <label className="flex cursor-pointer items-center gap-2 text-xs">
-
-                              <input
-                                type="checkbox"
-                                checked={totalPdMode}
-                                onChange={(event) =>
-                                  setTotalPdMode(event.target.checked)
-                                }
-                                className="accent-[#0F4C4A]"
-                              />
-
-                              Saya hanya tahu total PD
-
-                            </label>
-
-                          </div>
-
-                        </div>
+                        <PupilDistanceFields
+                          totalPdMode={totalPdMode}
+                          pdRight={pdRight}
+                          pdLeft={pdLeft}
+                          pdTotal={pdTotal}
+                          totalPd={totalPD}
+                          inputClass={inputClass}
+                          onTotalPdModeChange={setTotalPdMode}
+                          onPdRightChange={setPdRight}
+                          onPdLeftChange={setPdLeft}
+                          onPdTotalChange={setPdTotal}
+                          descriptionClassName="mb-5 mt-2 text-xs text-gray-500"
+                        />
 
                       </>
 
