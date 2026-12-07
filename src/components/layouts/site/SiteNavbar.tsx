@@ -4,12 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Menu, ScanFace, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 
 const navigation = [
-  { label: "Beranda", href: "/#home" },
-  { label: "Frame", href: "/#frame" },
-  { label: "Lensa", href: "/#lensa" },
-  { label: "Face Match", href: "/#face-match", hasIcon: true },
+  { label: "Beranda", href: "/#home", match: (p: string) => p === "/" },
+  { label: "Frame", href: "/katalog", match: (p: string) => p.startsWith("/katalog") },
+  { label: "Lensa", href: "/lensa", match: (p: string) => p.startsWith("/lensa") },
+  { label: "Face Match", href: "/#face-match", hasIcon: true, match: () => false },
 ];
 
 function FaceMatchIcon() {
@@ -19,6 +20,7 @@ function FaceMatchIcon() {
 export default function SiteNavbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
     const updateScrollState = () => setIsScrolled(window.scrollY > 12);
@@ -30,8 +32,10 @@ export default function SiteNavbar() {
   }, []);
 
   const headerStyle = isScrolled
-    ? "border-white/10 bg-primary-dark/70 py-1.5 shadow-lg shadow-black/10 backdrop-blur-xl"
-    : "border-transparent bg-transparent py-2";
+    ? "border-white/10 bg-primary-dark/70 py-2.5 shadow-lg shadow-black/10 backdrop-blur-xl"
+    : pathname !== "/"
+      ? "border-white/10 bg-primary-dark py-3 shadow-lg shadow-black/10 backdrop-blur-xl"
+      : "border-transparent bg-transparent py-3";
 
   return (
     <header
@@ -62,23 +66,27 @@ export default function SiteNavbar() {
 
         <nav
           aria-label="Navigasi utama"
-          className="hidden items-center rounded-full border border-white/15 bg-black/55 p-1 shadow-lg shadow-black/15 backdrop-blur-lg lg:flex"
+          className="hidden items-center gap-1 rounded-full border border-white/15 bg-black/55 p-1 shadow-lg shadow-black/15 backdrop-blur-lg lg:flex"
         >
-          {navigation.map((item, index) => (
-            <Link
-              aria-current={index === 0 ? "page" : undefined}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors ${
-                index === 0
-                  ? "bg-white/10 text-accent-gold"
-                  : "text-white/85 hover:bg-white/10 hover:text-white"
-              }`}
-              href={item.href}
-              key={item.label}
-            >
-              {item.hasIcon && <FaceMatchIcon />}
-              {item.label}
-            </Link>
-          ))}
+          {navigation.map((item) => {
+            const isActive = item.match(pathname);
+
+            return (
+              <Link
+                aria-current={isActive ? "page" : undefined}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors ${
+                  isActive
+                    ? "bg-white/10 text-accent-gold"
+                    : "text-white/85 hover:bg-white/10 hover:text-white"
+                }`}
+                href={item.href}
+                key={item.label}
+              >
+                {item.hasIcon && <FaceMatchIcon />}
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="hidden items-center justify-end gap-3 lg:flex">
@@ -116,17 +124,26 @@ export default function SiteNavbar() {
           aria-label="Navigasi utama"
           className="absolute inset-x-4 top-full mt-2 grid gap-1 rounded-2xl border border-white/10 bg-primary-dark/95 p-3 shadow-xl backdrop-blur-xl lg:hidden"
         >
-          {navigation.map((item) => (
-            <Link
-              className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-white/90 transition-colors hover:bg-white/10 hover:text-white"
-              href={item.href}
-              key={item.label}
-              onClick={() => setIsMenuOpen(false)}
-            >
-              {item.hasIcon && <FaceMatchIcon />}
-              {item.label}
-            </Link>
-          ))}
+          {navigation.map((item) => {
+            const isActive = item.match(pathname);
+
+            return (
+              <Link
+                aria-current={isActive ? "page" : undefined}
+                className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors ${
+                  isActive
+                    ? "bg-white/10 text-accent-gold"
+                    : "text-white/90 hover:bg-white/10 hover:text-white"
+                }`}
+                href={item.href}
+                key={item.label}
+                onClick={() => setIsMenuOpen(false)}
+              >
+                {item.hasIcon && <FaceMatchIcon />}
+                {item.label}
+              </Link>
+            );
+          })}
           <div className="mt-2 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
             <Link
               className="inline-flex min-h-10 items-center justify-center rounded-full border border-white/20 text-sm font-semibold text-white"

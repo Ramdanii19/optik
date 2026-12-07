@@ -8,6 +8,7 @@ import {
   Sun,
   type LucideIcon,
 } from "lucide-react";
+import SectionHeading from "@/components/custom-ui/SectionHeading";
 
 interface ProductCategory {
   badge: string;
@@ -16,6 +17,7 @@ interface ProductCategory {
   image: string | null;
   icon: LucideIcon;
   gradient: string;
+  href: string;
 }
 
 const productCategories: ProductCategory[] = [
@@ -26,6 +28,7 @@ const productCategories: ProductCategory[] = [
     image: "/image/kacamata-pria.png",
     icon: Glasses,
     gradient: "from-stone-400 via-main to-primary-dark",
+     href: "/katalog",
   },
   {
     badge: "180+ MODEL",
@@ -34,6 +37,7 @@ const productCategories: ProductCategory[] = [
     image: "/image/kacamata-wanita.png",
     icon: Camera,
     gradient: "from-accent-gold/70 via-primary-hover to-primary-dark",
+     href: "/katalog",
   },
   {
     badge: "KOLEKSI TORTOISE",
@@ -42,6 +46,7 @@ const productCategories: ProductCategory[] = [
     image: "/image/kacamata-bulat.png",
     icon: Glasses,
     gradient: "from-amber-700 via-main to-primary-dark",
+     href: "/katalog",
   },
   {
     badge: "ULTRA RINGAN 8G",
@@ -50,6 +55,7 @@ const productCategories: ProductCategory[] = [
     image: "/image/kacamata-titanium.png",
     icon: Sparkles,
     gradient: "from-stone-300 via-primary-light to-primary-dark",
+     href: "/katalog",
   },
   {
     badge: "UV400 PROTECTION",
@@ -58,6 +64,7 @@ const productCategories: ProductCategory[] = [
     image: "/image/kacamata-sun.png",
     icon: Sun,
     gradient: "from-slate-500 via-primary-hover to-primary-dark",
+     href: "/katalog",
   },
 ];
 
@@ -67,26 +74,20 @@ export default function ProductCategoriesSection() {
       aria-labelledby="category-heading"
       className="bg-page px-5 pb-12 pt-10 sm:px-8 lg:px-10 lg:pt-12"
     >
-      <div className="mb-6 flex flex-col items-center justify-between gap-4 text-center md:flex-row md:items-end md:text-left">
-        <div>
-          <p className="text-xs font-semibold tracking-[0.18em] text-accent-amber">
-            KURASI FRAME &amp; LENSA
-          </p>
-          <h2
-            className="mt-2 font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl"
-            id="category-heading"
+      <SectionHeading
+        id="category-heading"
+        eyebrow="KURASI FRAME & LENSA"
+        title="Belanja Berdasarkan Kategori"
+        action={
+          <Link
+            className="inline-flex items-center gap-2 text-sm font-semibold text-main transition-colors hover:text-accent-amber"
+            href="/katalog"
           >
-            Belanja Berdasarkan Kategori
-          </h2>
-        </div>
-        <Link
-          className="inline-flex items-center gap-2 text-sm font-semibold text-main transition-colors hover:text-accent-amber"
-          href="#frame"
-        >
-          Lihat Semua Kategori
-          <ArrowRight aria-hidden="true" className="size-4" />
-        </Link>
-      </div>
+            Lihat Semua Kategori
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+        }
+      />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4">
         {productCategories.map((category) => {
@@ -95,7 +96,7 @@ export default function ProductCategoriesSection() {
           return (
             <Link
               className="group relative isolate flex aspect-[0.76] min-h-[180px] flex-col overflow-hidden rounded-2xl bg-primary-dark p-3 text-white shadow-sm transition-transform hover:-translate-y-1 hover:shadow-lg sm:p-4"
-              href="#frame"
+              href="/katalog"
               key={category.title}
             >
               {category.image ? (
@@ -144,7 +145,7 @@ export default function ProductCategoriesSection() {
 
         <Link
           className="group relative isolate flex aspect-[0.76] min-h-[180px] flex-col overflow-hidden rounded-2xl border border-primary-mint/20 bg-gradient-to-br from-primary-dark via-main to-primary-hover p-3 text-white shadow-sm transition-all hover:-translate-y-1 hover:border-primary-mint/40 hover:shadow-lg sm:p-4"
-          href="#frame"
+          href="/katalog"
         >
           <span
             aria-hidden="true"
