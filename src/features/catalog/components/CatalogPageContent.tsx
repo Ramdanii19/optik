@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, ScanFace, Search, X } from "lucide-react";
+import { ArrowRight, ScanFace, Search, SlidersHorizontal, X } from "lucide-react";
 import FrameCard from "@/features/catalog/components/FrameCard";
 import {
   frames,
@@ -30,9 +31,10 @@ interface FilterGroupProps {
   counts: Record<string, number>;
   onToggle: (value: string) => void;
   onReset: () => void;
+  children?: ReactNode;
 }
 
-function FilterGroup({ title, options, selected, counts, onToggle, onReset }: FilterGroupProps) {
+function FilterGroup({ title, options, selected, counts, onToggle, onReset, children }: FilterGroupProps) {
   return (
     <div className="border-b border-[#e2e8e7] pb-5">
       <div className="mb-3 flex items-center justify-between">
@@ -61,6 +63,7 @@ function FilterGroup({ title, options, selected, counts, onToggle, onReset }: Fi
           </label>
         ))}
       </div>
+      {children}
     </div>
   );
 }
@@ -95,6 +98,9 @@ export default function CatalogPageContent({ initial }: { initial?: InitialFilte
   const [selMaterials, setSelMaterials] = useState<string[]>(initial?.materials ?? []);
   const [selShapes, setSelShapes] = useState<string[]>(initial?.shapes ?? []);
   const [maxPrice, setMaxPrice] = useState(MAX_PRICE);
+  const [isFiltersOpen, setIsFiltersOpen] = useState(true);
+  const stickyHeaderRef = useRef<HTMLDivElement>(null);
+  const catalogEndRef = useRef<HTMLDivElement>(null);
 
   const categoryCounts = useMemo(() => countBy("category"), []);
   const materialCounts = useMemo(() => countBy("material"), []);
@@ -111,10 +117,39 @@ export default function CatalogPageContent({ initial }: { initial?: InitialFilte
     });
   }, [search, selCategories, selMaterials, selShapes, maxPrice]);
 
+  useEffect(() => {
+    const updateCatalogEnd = () => {
+      const results = catalogEndRef.current?.getBoundingClientRect();
+      const header = stickyHeaderRef.current;
+
+      if (!results || !header) return;
+
+      const offset =
+        window.matchMedia("(min-width: 1024px)").matches && results.height > window.innerHeight
+        ? Math.min(0, results.bottom - window.innerHeight)
+        : 0;
+      header.style.setProperty("--catalog-end-offset", `${offset}px`);
+    };
+
+    updateCatalogEnd();
+    window.addEventListener("scroll", updateCatalogEnd, { passive: true });
+    window.addEventListener("resize", updateCatalogEnd);
+
+    return () => {
+      window.removeEventListener("scroll", updateCatalogEnd);
+      window.removeEventListener("resize", updateCatalogEnd);
+    };
+  }, [filtered]);
+
   const hasActiveFilter =
-    selCategories.length > 0 || selMaterials.length > 0 || selShapes.length > 0 || maxPrice < MAX_PRICE;
+    search.trim().length > 0 ||
+    selCategories.length > 0 ||
+    selMaterials.length > 0 ||
+    selShapes.length > 0 ||
+    maxPrice < MAX_PRICE;
 
   function resetAll() {
+    setSearch("");
     setSelCategories([]);
     setSelMaterials([]);
     setSelShapes([]);
@@ -122,11 +157,28 @@ export default function CatalogPageContent({ initial }: { initial?: InitialFilte
   }
 
   const chips = [
-    selCategories.length > 0 && { label: selCategories.join(", "), clear: () => setSelCategories([]) },
-    selMaterials.length > 0 && { label: selMaterials.join(", "), clear: () => setSelMaterials([]) },
-    selShapes.length > 0 && { label: `Wajah: ${selShapes.join(", ")}`, clear: () => setSelShapes([]) },
-    maxPrice < MAX_PRICE && { label: `Maks ${rupiah.format(maxPrice)}`, clear: () => setMaxPrice(MAX_PRICE) },
-  ].filter(Boolean) as { label: string; clear: () => void }[];
+    ...(search.trim()
+      ? [{ key: "search", label: `Pencarian: ${search.trim()}`, clear: () => setSearch("") }]
+      : []),
+    ...selCategories.map((category) => ({
+      key: `category-${category}`,
+      label: category,
+      clear: () => setSelCategories((selected) => selected.filter((item) => item !== category)),
+    })),
+    ...selMaterials.map((material) => ({
+      key: `material-${material}`,
+      label: material,
+      clear: () => setSelMaterials((selected) => selected.filter((item) => item !== material)),
+    })),
+    ...selShapes.map((shape) => ({
+      key: `shape-${shape}`,
+      label: `Wajah: ${shape}`,
+      clear: () => setSelShapes((selected) => selected.filter((item) => item !== shape)),
+    })),
+    ...(maxPrice < MAX_PRICE
+      ? [{ key: "max-price", label: `Maks ${rupiah.format(maxPrice)}`, clear: () => setMaxPrice(MAX_PRICE) }]
+      : []),
+  ];
 
   return (
     <main className="min-h-screen w-full bg-[#f8faf9] pb-16 pt-24">
@@ -182,50 +234,63 @@ export default function CatalogPageContent({ initial }: { initial?: InitialFilte
           </div>
         </section>
 
+        <div className="relative">
         {/* Judul + pencarian */}
-        <div className="flex flex-col items-start justify-between gap-3 border-b border-[#e2e8e7] pb-5 pt-3 sm:flex-row sm:items-center">
+        <div
+          ref={stickyHeaderRef}
+          className="flex flex-col items-start justify-between gap-3 border-b border-[#e2e8e7] bg-[#f8faf9] pb-5 pt-3 sm:flex-row sm:items-center lg:sticky lg:top-14 lg:z-40"
+          style={{ transform: "translateY(var(--catalog-end-offset, 0px))" }}
+        >
           <div>
-            <nav className="mb-1 flex items-center gap-1.5 text-xs font-medium text-[#7a8785]">
-              <Link href="/" className="transition-colors hover:text-[#0F4C4A]">
-                Beranda
-              </Link>
-              <span>/</span>
-              <span className="font-semibold text-[#111817]">Katalog Frame</span>
-            </nav>
             <h2 className="font-serif text-2xl font-bold tracking-tight text-[#111817]">Katalog Frame Kacamata</h2>
           </div>
-          <div className="relative w-full sm:w-80">
-            <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7a8785]" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari model, seri frame, atau bahan..."
-              className="h-10 w-full rounded-full border border-[#d8e2e0] bg-white pl-10 pr-4 text-sm text-[#111817] shadow-sm outline-none transition-all placeholder:text-[#7a8785]/70 focus:border-[#0F4C4A] focus:ring-2 focus:ring-[#0F4C4A]/20"
-            />
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <div className="relative min-w-0 flex-1 sm:w-80 sm:flex-none">
+              <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7a8785]" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari model, seri frame, atau bahan..."
+                className="h-10 w-full rounded-full border border-[#d8e2e0] bg-white pl-10 pr-4 text-sm text-[#111817] shadow-sm outline-none transition-all placeholder:text-[#7a8785]/70 focus:border-[#0F4C4A] focus:ring-2 focus:ring-[#0F4C4A]/20"
+              />
+            </div>
+            <button
+              type="button"
+              aria-expanded={isFiltersOpen}
+              aria-controls="catalog-filters"
+              aria-label={`${isFiltersOpen ? "Sembunyikan" : "Tampilkan"} semua filter`}
+              onClick={() => setIsFiltersOpen((open) => !open)}
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-[#d8e2e0] bg-white text-[#0F4C4A] shadow-sm transition-colors hover:bg-[#e8eeea] lg:hidden"
+            >
+              <SlidersHorizontal aria-hidden="true" className="size-4" />
+            </button>
           </div>
         </div>
 
         <div id="katalog-grid" className="flex scroll-mt-28 flex-col items-start gap-8 pt-6 lg:flex-row">
           {/* Sidebar filter */}
-          <aside className="w-full select-none space-y-6 lg:w-[240px] lg:shrink-0">
-            <FilterGroup
-              title="Kategori Frame"
-              options={categories}
-              selected={selCategories}
-              counts={categoryCounts}
-              onToggle={(v) => setSelCategories((l) => toggle(l, v))}
-              onReset={() => setSelCategories([])}
-            />
-            <FilterGroup
-              title="Material"
-              options={materials}
-              selected={selMaterials}
-              counts={materialCounts}
-              onToggle={(v) => setSelMaterials((l) => toggle(l, v))}
-              onReset={() => setSelMaterials([])}
-            />
-            <div>
+          <aside className="w-full select-none lg:sticky lg:top-32 lg:w-[240px] lg:shrink-0 lg:self-start">
+            <div
+              id="catalog-filters"
+              className={`${isFiltersOpen ? "block" : "hidden lg:block"} space-y-6`}
+            >
+              <FilterGroup
+                title="Kategori Frame"
+                options={categories}
+                selected={selCategories}
+                counts={categoryCounts}
+                onToggle={(v) => setSelCategories((l) => toggle(l, v))}
+                onReset={() => setSelCategories([])}
+              />
+              <FilterGroup
+                title="Material"
+                options={materials}
+                selected={selMaterials}
+                counts={materialCounts}
+                onToggle={(v) => setSelMaterials((l) => toggle(l, v))}
+                onReset={() => setSelMaterials([])}
+              />
               <FilterGroup
                 title="Bentuk Wajah"
                 options={faceShapes}
@@ -233,87 +298,100 @@ export default function CatalogPageContent({ initial }: { initial?: InitialFilte
                 counts={shapeCounts}
                 onToggle={(v) => setSelShapes((l) => toggle(l, v))}
                 onReset={() => setSelShapes([])}
-              />
-              <Link
-                href="/"
-                className="mt-3.5 flex items-start gap-2 rounded-xl border border-[#0F4C4A]/10 bg-[#ecf4f2] p-2.5 transition-colors hover:bg-[#e0ece9]"
               >
-                <ScanFace size={17} className="mt-0.5 shrink-0 text-[#0F4C4A]" />
-                <p className="text-[11px] leading-snug text-[#111817]">
-                  Belum tahu bentuk wajah? <span className="font-bold text-[#0F4C4A] underline">Coba Face Match</span>
-                </p>
-              </Link>
-            </div>
-
-            <div className="pb-3">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-[13px] font-bold tracking-tight text-[#141d1c]">Rentang Harga</h3>
-                <button
-                  type="button"
-                  onClick={() => setMaxPrice(MAX_PRICE)}
-                  className="text-[11px] font-medium text-[#7a8785] transition-colors hover:text-[#0F4C4A]"
+                <Link
+                  href="/"
+                  className="mt-3.5 flex items-start gap-2 rounded-xl border border-[#0F4C4A]/10 bg-[#ecf4f2] p-2.5 transition-colors hover:bg-[#e0ece9]"
                 >
-                  Reset
-                </button>
-              </div>
-              <input
-                type="range"
-                min={MIN_PRICE}
-                max={MAX_PRICE}
-                step={50000}
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(Number(e.target.value))}
-                className="h-1.5 w-full cursor-pointer accent-[#0F4C4A]"
-              />
-              <div className="mt-2.5 flex items-center justify-between text-[12px] font-medium">
-                <span className="text-[#7a8785]">{rupiah.format(MIN_PRICE)}</span>
-                <span className="rounded bg-[#e8eeea] px-2 py-0.5 font-bold text-[#0F4C4A]">
-                  {rupiah.format(maxPrice)}
-                </span>
+                  <ScanFace size={17} className="mt-0.5 shrink-0 text-[#0F4C4A]" />
+                  <p className="text-[11px] leading-snug text-[#111817]">
+                    Belum tahu bentuk wajah? <span className="font-bold text-[#0F4C4A] underline">Coba Face Match</span>
+                  </p>
+                </Link>
+              </FilterGroup>
+
+              <div className="pb-3">
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="text-[13px] font-bold tracking-tight text-[#141d1c]">Rentang Harga</h3>
+                  <button
+                    type="button"
+                    onClick={() => setMaxPrice(MAX_PRICE)}
+                    className="text-[11px] font-medium text-[#7a8785] transition-colors hover:text-[#0F4C4A]"
+                  >
+                    Reset
+                  </button>
+                </div>
+                <input
+                  type="range"
+                  min={MIN_PRICE}
+                  max={MAX_PRICE}
+                  step={50000}
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(Number(e.target.value))}
+                  className="h-1.5 w-full cursor-pointer accent-[#0F4C4A]"
+                />
+                <div className="mt-2.5 flex items-center justify-between text-[12px] font-medium">
+                  <span className="text-[#7a8785]">{rupiah.format(MIN_PRICE)}</span>
+                  <span className="rounded bg-[#e8eeea] px-2 py-0.5 font-bold text-[#0F4C4A]">
+                    {rupiah.format(maxPrice)}
+                  </span>
+                </div>
               </div>
             </div>
           </aside>
 
           {/* Produk */}
           <div className="w-full flex-1 space-y-6">
-            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#e2e8e7] bg-white p-3.5 shadow-sm sm:flex-row sm:items-center">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[12px] font-bold text-[#111817]">Filter:</span>
-                {chips.length === 0 && <span className="text-xs text-[#7a8785]">Semua frame</span>}
+            {hasActiveFilter && (
+              <div className="flex flex-col gap-3 rounded-2xl border border-[#d8e2e0] bg-white p-4 shadow-sm xl:flex-row xl:items-center xl:justify-between">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#e8f4f1] px-3 py-1 text-[11px] font-bold text-[#0F4C4A]">
+                    <span className="size-1.5 rounded-full bg-[#0F4C4A]" />
+                    Filter aktif
+                  </span>
                 {chips.map((chip) => (
                   <span
-                    key={chip.label}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#0F4C4A]/10 bg-[#f0f5f4] px-3 py-1 text-xs font-medium text-[#0F4C4A]"
+                  key={chip.key}
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#d8e2e0] bg-[#f8faf9] px-3 py-1 text-xs font-medium text-[#0F4C4A]"
                   >
-                    {chip.label}
-                    <button type="button" onClick={chip.clear} aria-label={`Hapus filter ${chip.label}`}>
-                      <X size={13} className="hover:text-red-600" />
+                    <span className="max-w-[220px] truncate">{chip.label}</span>
+                    <button
+                      type="button"
+                      onClick={chip.clear}
+                      aria-label={`Hapus filter ${chip.label}`}
+                      className="shrink-0 rounded-full p-0.5 transition-colors hover:bg-white hover:text-red-600"
+                    >
+                      <X aria-hidden="true" size={13} />
                     </button>
                   </span>
                 ))}
-                {hasActiveFilter && (
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e2e8e7] pt-3 xl:shrink-0 xl:border-0 xl:pt-0">
+                  <span className="text-xs font-medium text-[#7a8785]">
+                    <strong className="text-[#111817]">{filtered.length}</strong> Produk ditemukan
+                  </span>
                   <button
                     type="button"
                     onClick={resetAll}
-                    className="ml-1 text-[11px] font-medium text-[#7a8785] underline transition-colors hover:text-red-600"
+                    className="text-xs font-semibold text-[#0F4C4A] underline-offset-4 transition-colors hover:text-[#072D2C] hover:underline"
                   >
-                    Hapus Semua
+                    Hapus semua
                   </button>
-                )}
+                </div>
               </div>
-              <span className="shrink-0 text-xs font-medium text-[#7a8785]">
-                <strong className="text-[#111817]">{filtered.length}</strong> Produk Ditemukan
-              </span>
-            </div>
+            )}
 
             {filtered.length > 0 ? (
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              <div ref={catalogEndRef} className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
                 {filtered.map((frame) => (
                   <FrameCard key={frame.id} frame={frame} />
                 ))}
               </div>
             ) : (
-              <div className="rounded-2xl border border-dashed border-[#d8e2e0] bg-white p-12 text-center">
+              <div
+                ref={catalogEndRef}
+                className="rounded-2xl border border-dashed border-[#d8e2e0] bg-white p-12 text-center"
+              >
                 <p className="font-semibold text-[#111817]">Frame tidak ditemukan</p>
                 <p className="mt-1 text-sm text-[#7a8785]">Coba ubah kata kunci atau hapus beberapa filter.</p>
                 <button
@@ -329,6 +407,7 @@ export default function CatalogPageContent({ initial }: { initial?: InitialFilte
               </div>
             )}
           </div>
+        </div>
         </div>
       </div>
     </main>

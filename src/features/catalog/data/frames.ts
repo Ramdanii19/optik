@@ -18,8 +18,8 @@ export interface Frame {
   }[];
 }
 
-export const MIN_PRICE = 250000;
-export const MAX_PRICE = 1850000;
+export const MIN_PRICE = 0;
+export const MAX_PRICE = 100000000;
 
 export const categories = [
   "Kacamata Baca",
