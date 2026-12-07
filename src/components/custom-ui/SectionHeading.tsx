@@ -5,6 +5,7 @@ interface SectionHeadingProps {
   title: string;
   eyebrow?: string;
   description?: string;
+  descriptionClassName?: string;
   id?: string;
   action?: ReactNode;
   className?: string;
@@ -14,6 +15,7 @@ export default function SectionHeading({
   title,
   eyebrow,
   description,
+  descriptionClassName,
   id,
   action,
   className,
@@ -42,7 +44,12 @@ export default function SectionHeading({
           {title}
         </h2>
         {description && (
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+          <p
+            className={cn(
+              "mt-2 text-sm leading-6 text-muted-foreground",
+              descriptionClassName ?? "max-w-2xl",
+            )}
+          >
             {description}
           </p>
         )}

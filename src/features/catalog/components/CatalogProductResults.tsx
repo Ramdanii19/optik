@@ -1,8 +1,8 @@
 import type { RefObject } from "react";
+import FrameCard from "@/components/custom-ui/FrameCard";
 import CatalogActiveFilterSummary, {
   type CatalogFilterChip,
 } from "@/features/catalog/components/CatalogActiveFilterSummary";
-import FrameCard from "@/features/catalog/components/FrameCard";
 import type { Frame } from "@/features/catalog/data/frames";
 
 interface CatalogProductResultsProps {

@@ -19,7 +19,7 @@ const collectionLinks = [
 ];
 
 const serviceLinks = [
-  { label: "AI Face Match Scan", href: "/#face-match", featured: true },
+  { label: "AI Face Match Scan", href: "/face-match", featured: true },
   { label: "Konsultasi Resep Lab", href: "/#lensa" },
   { label: "Garansi Adaptasi 30 Hari", href: "/#lensa" },
   { label: "Cek Status Pesanan", href: "/login" },
