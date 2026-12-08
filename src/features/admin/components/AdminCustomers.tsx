@@ -53,7 +53,7 @@ export default function AdminCustomers() {
           const history = ordersOf(c.id);
           return (
             <div key={c.id} className="flex flex-wrap items-center gap-3 border-t border-slate-100 py-3 text-sm">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#C7F464] font-bold">{initials(c.name)}</span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--admin-accent,#c99738)] font-bold">{initials(c.name)}</span>
               <button type="button" onClick={() => setDetail(c)} className="min-w-40 flex-1 cursor-pointer text-left">
                 <b className="underline-offset-2 hover:underline">{c.name}</b><br />
                 <span className="text-slate-500">{history.length} pesanan{history[0] && ` • terakhir ${formatDate(history[0].createdAt)}`}</span>

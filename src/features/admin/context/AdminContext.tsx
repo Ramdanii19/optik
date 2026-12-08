@@ -20,7 +20,7 @@ const SEED: State = {
   staff: SEED_STAFF,
   settings: SEED_SETTINGS,
 };
-const KEY = "optik-abc-admin-v1";
+const KEY = "optik-abc-admin-v2";
 
 export type NewOrder = Omit<Order, "id" | "createdAt" | "lab" | "customerId" | "status">;
 
@@ -60,7 +60,10 @@ function useStore() {
 
   const addCustomer = (name: string, phone: string): string => {
     const digits = (p: string) => p.replace(/\D/g, "");
-    const found = state!.customers.find((c) => digits(c.phone) === digits(phone));
+    // Pelanggan lama hanya dipakai jika nomor DAN namanya sama. Satu nomor bisa dipakai sekeluarga.
+    const found = state!.customers.find(
+      (c) => digits(c.phone) === digits(phone) && c.name.toLowerCase() === name.toLowerCase(),
+    );
     if (found) return found.id;
     const id = `c${Date.now()}`;
     update((s) => ({ customers: [{ id, name, phone }, ...s.customers] }));
@@ -71,21 +74,17 @@ function useStore() {
     const customerId = addCustomer(name, phone);
     const last = Math.max(0, ...state!.orders.map((o) => Number(o.id.split("-")[2])));
     const id = `ABC-${new Date().getFullYear()}-${String(last + 1).padStart(5, "0")}`;
-    // Beli frame saja = checkout cepat: tanpa validasi resep dan tanpa lab.
-    const quick = data.type === "frame";
     const order: Order = {
       ...data,
       id,
       customerId,
       createdAt: new Date().toISOString(),
-      status: quick ? "siap" : "perlu-dicek",
+      status: "perlu-dicek",
       lab: { table: last % 2 === 0 ? 1 : 2, step: 0, qc: [false, false, false, false] },
     };
     update((s) => ({
       orders: [order, ...s.orders],
-      notifications: quick
-        ? s.notifications
-        : [{ id: `n${Date.now()}`, orderId: id, message: `Resep ${name} menunggu validasi.`, read: false }, ...s.notifications],
+      notifications: [{ id: `n${Date.now()}`, orderId: id, message: `Resep ${name} menunggu validasi.`, read: false }, ...s.notifications],
     }));
     return id;
   };

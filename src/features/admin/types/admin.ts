@@ -1,5 +1,5 @@
 export type OrderStatus = "perlu-dicek" | "revisi" | "sedang-dibuat" | "siap" | "selesai";
-export type OrderType = "frame-lensa" | "lensa" | "frame";
+export type OrderType = "frame-lensa" | "lensa";
 
 export interface Eye {
   sph: string;

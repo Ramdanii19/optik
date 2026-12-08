@@ -6,12 +6,12 @@ import type { OrderStatus, Rx } from "../types/admin";
 
 export const card = "min-w-0 rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgba(24,24,36,0.05)]";
 export const input =
-  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#11131A] focus:ring-2 focus:ring-[#C7F464]";
+  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--admin-dark,#072f2e)] focus:ring-2 focus:ring-[var(--admin-accent,#c99738)]";
 const base =
   "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40";
 export const btn = {
-  primary: `${base} bg-[#11131A] text-white hover:bg-slate-700`,
-  lime: `${base} bg-[#C7F464] text-[#11131A] hover:brightness-95`,
+  primary: `${base} bg-[var(--admin-dark,#072f2e)] text-white hover:brightness-125`,
+  lime: `${base} bg-[var(--admin-accent,#c99738)] text-[var(--admin-dark,#072f2e)] hover:brightness-95`,
   ghost: `${base} bg-slate-100 text-slate-700 hover:bg-slate-200`,
   danger: `${base} bg-red-50 text-red-700 hover:bg-red-100`,
 };
@@ -38,12 +38,12 @@ export const PageHeader = ({ title, desc, children }: { title: string; desc: str
 
 export const Stat = ({ label, value, icon, onClick }: { label: string; value: ReactNode; icon: string; onClick?: () => void }) => (
   <button type="button" onClick={onClick} disabled={!onClick}
-    className={`${card} flex items-center justify-between text-left enabled:cursor-pointer enabled:hover:ring-2 enabled:hover:ring-[#C7F464]`}>
+    className={`${card} flex items-center justify-between text-left enabled:cursor-pointer enabled:hover:ring-2 enabled:hover:ring-[var(--admin-accent,#c99738)]`}>
     <div>
       <div className="text-sm text-slate-500">{label}</div>
       <div className="text-3xl font-bold tabular-nums">{value}</div>
     </div>
-    <span className="rounded-xl bg-[#C7F464]/50 p-3 leading-none"><Icon name={icon} /></span>
+    <span className="rounded-xl bg-[var(--admin-accent,#c99738)]/50 p-3 leading-none"><Icon name={icon} /></span>
   </button>
 );
 
@@ -85,8 +85,8 @@ export const Toggle = ({ label, checked, onChange }: { label: string; checked: b
   <div className="flex items-center justify-between gap-4 py-2">
     <span className="text-sm">{label}</span>
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={onChange}
-      className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition ${checked ? "bg-[#11131A]" : "bg-slate-300"}`}>
-      <span className={`absolute top-1 h-4 w-4 rounded-full transition-all ${checked ? "left-6 bg-[#C7F464]" : "left-1 bg-white"}`} />
+      className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition ${checked ? "bg-[var(--admin-dark,#072f2e)]" : "bg-slate-300"}`}>
+      <span className={`absolute top-1 h-4 w-4 rounded-full transition-all ${checked ? "left-6 bg-[var(--admin-accent,#c99738)]" : "left-1 bg-white"}`} />
     </button>
   </div>
 );

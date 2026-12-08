@@ -5,14 +5,13 @@ export const STATUS: Record<OrderStatus, { label: string; color: string }> = {
   "perlu-dicek": { label: "Perlu Dicek", color: "bg-amber-100 text-amber-800" },
   revisi: { label: "Butuh Revisi", color: "bg-red-100 text-red-700" },
   "sedang-dibuat": { label: "Sedang Dibuat", color: "bg-sky-100 text-sky-800" },
-  siap: { label: "Siap Diambil", color: "bg-[#C7F464] text-[#11131A]" },
+  siap: { label: "Siap Diambil", color: "bg-[var(--admin-accent,#c99738)] text-[var(--admin-dark,#072f2e)]" },
   selesai: { label: "Selesai", color: "bg-slate-100 text-slate-600" },
 };
 
 export const ORDER_TYPE: Record<OrderType, string> = {
   "frame-lensa": "Frame + Lensa Resep",
   lensa: "Lensa Saja",
-  frame: "Frame Saja",
 };
 
 export const LAB_STEPS = ["Ukur Frame", "Potong Lensa", "Pasang ke Frame", "Quality Control"];
@@ -74,7 +73,8 @@ export const SEED_ORDERS: Order[] = [
     rx(eye("-1.00"), eye("-1.25")), 2, 0),
   order(8898, 2, "c4", "frame-lensa", "Owndays Air Ultem", "Photochromic 1.60", 1840000, "siap",
     rx(eye("+1.25"), eye("+1.50", "0.00", "", "", "32.0")), 2),
-  order(8885, 3, "c6", "frame", "Tom Ford Acetate Classic", "", 3200000, "siap"),
+  order(8885, 3, "c6", "lensa", "", "Blue Light 1.60", 650000, "siap",
+    rx(eye("+1.00", "0.00", "", "+1.75"), eye("+1.25", "0.00", "", "+1.75"))),
   order(7712, 380, "c1", "frame-lensa", "Owndays Air Ultem", "Single Vision 1.56", 1340000, "selesai",
     rx(eye("-2.00", "-0.50", "180"), eye("-1.75", "-0.50", "175"))),
   order(4415, 1500, "c5", "lensa", "", "Single Vision 1.56", 350000, "selesai", rx(eye("-0.75"), eye("-1.00"))),

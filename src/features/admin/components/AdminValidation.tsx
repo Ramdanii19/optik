@@ -17,21 +17,29 @@ export default function AdminValidation() {
   const router = useRouter();
   const id = useSearchParams().get("id");
   const [tab, setTab] = useState<"semua" | "perlu-dicek" | "revisi">("semua");
+  const [query, setQuery] = useState("");
   const queue = orders.filter((o) => o.status === "perlu-dicek" || o.status === "revisi");
-  const list = queue.filter((o) => tab === "semua" || o.status === tab);
-  const active = orders.find((o) => o.id === id && o.rx) ?? list[0];
+  const q = query.trim().toLowerCase();
+  const list = queue.filter((o) => {
+    const c = customers.find((x) => x.id === o.customerId);
+    return (tab === "semua" || o.status === tab) && `${o.id} ${c?.name} ${c?.phone} ${o.frame} ${o.lens}`.toLowerCase().includes(q);
+  });
+  // Saat mencari, detail di kanan mengikuti hasil pencarian.
+  const active = (q ? list : orders).find((o) => o.id === id && o.rx) ?? list[0];
 
   return (
     <>
       <PageHeader title="Cek Detail Resep" desc="Periksa ukuran lensa dan PD sebelum kacamata dibuat." />
       <div className="grid gap-4 xl:grid-cols-5">
         <section className={`${card} h-fit xl:col-span-2`}>
+          <input type="search" aria-label="Cari antrean resep" className={`${input} mb-3`} placeholder="Cari nota, nama, WA, frame, lensa..."
+            value={query} onChange={(e) => setQuery(e.target.value)} />
           <Tabs value={tab} onChange={setTab} items={[["semua", `Semua (${queue.length})`], ["perlu-dicek", "Perlu Dicek"], ["revisi", "Revisi"]]} />
           <div className="mt-3 flex flex-col gap-2">
-            {list.length === 0 && <p className="text-sm text-slate-500">Antrean kosong.</p>}
+            {list.length === 0 && <p className="text-sm text-slate-500">{q ? "Tidak ada yang cocok." : "Antrean kosong."}</p>}
             {list.map((o) => (
               <button key={o.id} type="button" onClick={() => router.replace(`/admin/validasi?id=${o.id}`, { scroll: false })}
-                className={`cursor-pointer rounded-xl border p-3 text-left text-sm ${active?.id === o.id ? "border-[#11131A] bg-[#C7F464]/20" : "border-slate-100 hover:bg-slate-50"}`}>
+                className={`cursor-pointer rounded-xl border p-3 text-left text-sm ${active?.id === o.id ? "border-[var(--admin-dark,#072f2e)] bg-[var(--admin-accent,#c99738)]/20" : "border-slate-100 hover:bg-slate-50"}`}>
                 <div className="flex justify-between"><b className="tabular-nums">{o.id}</b><Badge status={o.status} /></div>
                 {customers.find((c) => c.id === o.customerId)?.name}<br />
                 <span className="text-slate-500">{[o.frame, o.lens].filter(Boolean).join(" + ")}</span>
@@ -39,7 +47,7 @@ export default function AdminValidation() {
             ))}
           </div>
         </section>
-        {active ? <Detail key={active.id} order={active} /> : <p className={`${card} xl:col-span-3`}>Tidak ada resep yang perlu dicek.</p>}
+        {active ? <Detail key={active.id} order={active} /> : <p className={`${card} xl:col-span-3`}>{q ? "Tidak ada resep yang cocok." : "Tidak ada resep yang perlu dicek."}</p>}
       </div>
     </>
   );

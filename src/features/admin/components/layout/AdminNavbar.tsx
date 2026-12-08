@@ -42,7 +42,7 @@ export default function AdminNavbar({ onMenu }: { onMenu: () => void }) {
   };
 
   return (
-    <header className="sticky top-0 z-20 flex items-center gap-3 bg-[#F8FAFC]/90 py-3 backdrop-blur">
+    <header className="sticky top-0 z-20 flex items-center gap-3 bg-[var(--admin-bg,#f6f5f0)]/90 py-3 backdrop-blur">
       <button type="button" aria-label="Buka menu" onClick={onMenu} className="rounded-full bg-white p-2 leading-none lg:hidden">
         <Icon name="menu" />
       </button>
@@ -99,13 +99,13 @@ export default function AdminNavbar({ onMenu }: { onMenu: () => void }) {
         <button type="button" onClick={() => setMenu(menu === "profile" ? null : "profile")}
           className="flex cursor-pointer items-center gap-2 rounded-full bg-white p-1.5 shadow-sm">
           <span className="hidden pl-2 text-sm font-semibold sm:block">Admin Toko</span>
-          <span className="rounded-full bg-[#11131A] p-1 leading-none text-[#C7F464]"><Icon name="person" /></span>
+          <span className="rounded-full bg-[var(--admin-dark,#072f2e)] p-1 leading-none text-[var(--admin-accent,#c99738)]"><Icon name="person" /></span>
         </button>
         {menu === "profile" && (
           <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-white p-4 shadow-xl">
             <div className="font-bold">Dr. Ratna, O.D</div>
             <div className="mb-3 text-sm text-slate-500">Refraksionis Optisien</div>
-            <Link href="/admin/pengaturan" onClick={() => setMenu(null)} className={`${btn.ghost} mb-2 w-full`}>Pengaturan</Link>
+            <Link href="/admin/karyawan" onClick={() => setMenu(null)} className={`${btn.ghost} mb-2 w-full`}>Daftar Karyawan</Link>
             <Link href="/login" className={`${btn.danger} w-full`}>Keluar</Link>
           </div>
         )}

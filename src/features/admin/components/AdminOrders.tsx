@@ -7,9 +7,10 @@ import { useAdmin } from "../context/AdminContext";
 import { ORDER_TYPE, STATUS } from "../data/adminData";
 import type { OrderStatus, OrderType } from "../types/admin";
 import { formatDate, rupiah, waLink } from "../utils/customerUtils";
-import { downloadCSV } from "../utils/exportPrescriptions";
+import { exportOrdersExcel } from "../utils/exportOrders";
 import { printSPK } from "../utils/printSPK";
 import { Badge, Field, Icon, Modal, PageHeader, RxTable, Stat, Tabs, btn, card, input } from "./AdminUI";
+import PeriodFilter, { inPeriod, periodLabel, type PeriodValue } from "./PeriodFilter";
 
 export default function AdminOrders() {
   const { orders, customers, setStatus, updateOrder, notify } = useAdmin();
@@ -18,12 +19,14 @@ export default function AdminOrders() {
   const tab = (params.get("status") ?? "semua") as "semua" | OrderStatus;
   const [query, setQuery] = useState("");
   const [type, setType] = useState<"" | OrderType>("");
+  const [period, setPeriod] = useState<PeriodValue>({ period: "semua", from: "", to: "" });
   const [picked, setPicked] = useState<string[]>([]);
   const [edit, setEdit] = useState<{ id: string; status: OrderStatus; note: string } | null>(null);
 
   const customer = (id: string) => customers.find((c) => c.id === id)!;
   const q = query.trim().toLowerCase();
-  const list = orders.filter(
+  const dated = orders.filter((o) => inPeriod(o.createdAt, period));
+  const list = dated.filter(
     (o) =>
       (tab === "semua" || o.status === tab) &&
       (!type || o.type === type) &&
@@ -32,14 +35,24 @@ export default function AdminOrders() {
   const selected = list.filter((o) => picked.includes(o.id));
   const detail = orders.find((o) => o.id === params.get("open"));
   const go = (status: string) => router.replace(status === "semua" ? "/admin/pesanan" : `/admin/pesanan?status=${status}`);
-  const count = (s: OrderStatus) => orders.filter((o) => o.status === s).length;
+  const count = (s: OrderStatus) => dated.filter((o) => o.status === s).length;
 
-  const exportCSV = () =>
-    downloadCSV("pesanan.csv", [
-      ["No Nota", "Tanggal", "Pelanggan", "WhatsApp", "Tipe", "Frame", "Lensa", "Status", "Total"],
-      ...list.map((o) => [o.id, formatDate(o.createdAt), customer(o.customerId).name, customer(o.customerId).phone,
-        ORDER_TYPE[o.type], o.frame, o.lens, STATUS[o.status].label, o.total]),
-    ]);
+  const exportExcel = async () => {
+    const status = tab === "semua" ? "" : STATUS[tab].label;
+    const title = (status ? `Pesanan ${status}` : "Semua Pesanan") + (type ? ` (${ORDER_TYPE[type]})` : "");
+    try {
+      await exportOrdersExcel({
+        filename: `${title.replace(/[^A-Za-z0-9]+/g, "-").replace(/-$/, "")}.xlsx`,
+        title,
+        subtitle: periodLabel(period),
+        headers: ["No", "No Nota", "Tanggal", "Pelanggan", "WhatsApp", "Tipe", "Frame", "Lensa", "Status", "Total"],
+        rows: list.map((o, i) => [i + 1, o.id, formatDate(o.createdAt), customer(o.customerId).name,
+          customer(o.customerId).phone, ORDER_TYPE[o.type], o.frame || "-", o.lens || "-", STATUS[o.status].label, o.total]),
+      });
+    } catch {
+      notify("Gagal membuat file Excel. Coba lagi.");
+    }
+  };
 
   // Hanya pesanan yang sudah di lab yang boleh ditandai siap secara massal.
   const markReady = () => {
@@ -53,7 +66,7 @@ export default function AdminOrders() {
   return (
     <>
       <PageHeader title="Pesanan Masuk" desc="Cari, saring, dan ubah status pesanan.">
-        <button type="button" onClick={exportCSV} className={btn.ghost}><Icon name="download" /> Ekspor CSV</button>
+        <button type="button" onClick={exportExcel} disabled={!list.length} className={btn.ghost}><Icon name="download" /> Ekspor Excel</button>
         <Link href="/admin/catat" className={btn.lime}><Icon name="add" /> Tambah Pesanan</Link>
       </PageHeader>
 
@@ -64,8 +77,11 @@ export default function AdminOrders() {
       </div>
 
       <section className={card}>
-        <Tabs value={tab} onChange={go}
-          items={[["semua", "Semua"], ...(Object.keys(STATUS) as OrderStatus[]).map((s): [OrderStatus, string] => [s, STATUS[s].label])]} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Tabs value={tab} onChange={go}
+            items={[["semua", "Semua"], ...(Object.keys(STATUS) as OrderStatus[]).map((s): [OrderStatus, string] => [s, STATUS[s].label])]} />
+          <PeriodFilter value={period} onChange={setPeriod} />
+        </div>
         <div className="my-3 flex flex-wrap gap-2">
           <input className={`${input} max-w-sm`} placeholder="Cari nota, nama, WA, frame..." value={query} onChange={(e) => setQuery(e.target.value)} />
           <select className={`${input} !w-auto`} value={type} onChange={(e) => setType(e.target.value as OrderType | "")}>
@@ -74,7 +90,7 @@ export default function AdminOrders() {
           </select>
         </div>
         {selected.length > 0 && (
-          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#C7F464]/30 p-3 text-sm">
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--admin-accent,#c99738)]/30 p-3 text-sm">
             <b className="mr-auto">{selected.length} pesanan dipilih</b>
             <button type="button" className={btn.ghost} onClick={() => {
               const lab = selected.filter((o) => o.status === "sedang-dibuat");

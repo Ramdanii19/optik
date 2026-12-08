@@ -5,16 +5,18 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useAdmin } from "../context/AdminContext";
 import { formatDate, waLink, yearsSince } from "../utils/customerUtils";
-import { downloadCSV } from "../utils/exportPrescriptions";
+import { exportOrdersExcel } from "../utils/exportOrders";
 import { printPrescription } from "../utils/printPrescription";
 import { Icon, Modal, PageHeader, RxTable, Stat, Tabs, btn, card, input } from "./AdminUI";
+import PeriodFilter, { inPeriod, periodLabel, type PeriodValue } from "./PeriodFilter";
 
 export default function AdminPrescriptions() {
-  const { orders, customers, settings } = useAdmin();
+  const { orders, customers, settings, notify } = useAdmin();
   const [picked, setPicked] = useState(useSearchParams().get("c"));
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"semua" | "aktif" | "lama" | "repeat">("semua");
   const [photo, setPhoto] = useState("");
+  const [period, setPeriod] = useState<PeriodValue>({ period: "semua", from: "", to: "" });
 
   // Satu baris per pelanggan, resep terbaru di urutan pertama.
   const records = customers
@@ -27,6 +29,7 @@ export default function AdminPrescriptions() {
   const isOld = (iso: string) => yearsSince(iso) > 2;
   const q = query.trim().toLowerCase();
   const list = records.filter((r) => {
+    if (!r.history.some((o) => inPeriod(o.createdAt, period))) return false;
     const last = r.history[0].createdAt;
     const match = `${r.customer.name} ${r.customer.phone} ${r.history.map((o) => o.id).join(" ")}`.toLowerCase().includes(q);
     if (filter === "aktif") return match && yearsSince(last) <= 1;
@@ -36,28 +39,44 @@ export default function AdminPrescriptions() {
   });
   const active = list.find((r) => r.customer.id === picked) ?? list[0];
   const last = active?.history[0];
+  const dated = records.flatMap((r) => r.history).filter((o) => inPeriod(o.createdAt, period));
+  const exportRows = list.flatMap((r) => r.history.filter((o) => inPeriod(o.createdAt, period)).map((o) => ({ o, c: r.customer })));
+
+  const exportExcel = async () => {
+    const suffix = { semua: "", aktif: " (Aktif Kurang dari 1 Tahun)", lama: " (Perlu Cek Ulang)", repeat: " (Pesan Ulang)" }[filter];
+    try {
+      await exportOrdersExcel({
+        filename: `Arsip-Resep${filter === "semua" ? "" : "-" + filter}.xlsx`,
+        sheetName: "Resep",
+        title: "Arsip Resep Pelanggan" + suffix,
+        subtitle: periodLabel(period),
+        headers: ["No", "No Nota", "Tanggal", "Pelanggan", "WhatsApp", "Lensa",
+          ...["Kanan", "Kiri"].flatMap((side) => ["SPH", "CYL", "AXIS", "ADD", "PD"].map((v) => `${v} ${side}`))],
+        rows: exportRows.map(({ o, c }, i) => [i + 1, o.id, formatDate(o.createdAt), c.name, c.phone, o.lens || "-",
+          ...[o.rx!.od, o.rx!.os].flatMap((e) => [e.sph, e.cyl, e.axis, e.add, e.pd].map((v) => v || "-"))]),
+      });
+    } catch {
+      notify("Gagal membuat file Excel. Coba lagi.");
+    }
+  };
 
   return (
     <>
       <PageHeader title="Data Resep Pelanggan" desc="Arsip resep, cetak salinan, dan pesan ulang.">
-        <button type="button" className={btn.ghost} onClick={() =>
-          downloadCSV("arsip-resep.csv", [
-            ["Nota", "Tanggal", "Pelanggan", "OD SPH", "OD CYL", "OD AXIS", "OD ADD", "OD PD", "OS SPH", "OS CYL", "OS AXIS", "OS ADD", "OS PD"],
-            ...list.flatMap((r) => r.history.map((o) => [o.id, formatDate(o.createdAt), r.customer.name,
-              ...[o.rx!.od, o.rx!.os].flatMap((e) => [e.sph, e.cyl, e.axis, e.add, e.pd])])),
-          ])}><Icon name="download" /> Ekspor CSV</button>
+        <button type="button" className={btn.ghost} disabled={!exportRows.length} onClick={exportExcel}><Icon name="download" /> Ekspor Excel</button>
         <Link href="/admin/catat" className={btn.lime}><Icon name="add" /> Input Resep Baru</Link>
       </PageHeader>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label="Total Arsip Resep" value={records.reduce((n, r) => n + r.history.length, 0)} icon="folder_shared" />
+        <Stat label="Total Arsip Resep" value={dated.length} icon="folder_shared" />
         <Stat label="Pelanggan Pesan Ulang" value={records.filter((r) => r.history.length > 1).length} icon="autorenew" onClick={() => setFilter("repeat")} />
         <Stat label="Perlu Cek Mata (> 2 thn)" value={records.filter((r) => isOld(r.history[0].createdAt)).length} icon="event_busy" onClick={() => setFilter("lama")} />
       </div>
 
-      <section className={`${card} flex flex-col gap-3`}>
-        <input className={input} placeholder="Cari nama, nomor nota, atau WhatsApp..." value={query} onChange={(e) => setQuery(e.target.value)} />
+      <section className={`${card} flex flex-wrap items-center gap-3`}>
+        <input type="search" className={`${input} min-w-56 flex-1`} placeholder="Cari nama, nota, atau WhatsApp..." value={query} onChange={(e) => setQuery(e.target.value)} />
         <Tabs value={filter} onChange={setFilter} items={[["semua", "Semua"], ["aktif", "Aktif (< 1 thn)"], ["lama", "Perlu Cek Ulang"], ["repeat", "Pesan Ulang"]]} />
+        <PeriodFilter value={period} onChange={setPeriod} />
       </section>
 
       <div className="grid gap-4 xl:grid-cols-5">
@@ -65,7 +84,7 @@ export default function AdminPrescriptions() {
           {list.length === 0 && <p className="text-sm text-slate-500">Data tidak ditemukan.</p>}
           {list.map((r) => (
             <button key={r.customer.id} type="button" onClick={() => setPicked(r.customer.id)}
-              className={`block w-full cursor-pointer rounded-xl p-3 text-left text-sm ${active?.customer.id === r.customer.id ? "bg-[#C7F464]/30" : "hover:bg-slate-50"}`}>
+              className={`block w-full cursor-pointer rounded-xl p-3 text-left text-sm ${active?.customer.id === r.customer.id ? "bg-[var(--admin-accent,#c99738)]/30" : "hover:bg-slate-50"}`}>
               <b>{r.customer.name}</b><br />
               <span className="text-slate-500">{formatDate(r.history[0].createdAt)} • {r.history.length} resep</span>
             </button>
