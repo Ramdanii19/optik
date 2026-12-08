@@ -92,37 +92,294 @@ export const Toggle = ({ label, checked, onChange }: { label: string; checked: b
 );
 
 export const EMPTY_RX: Rx = {
-  od: { sph: "", cyl: "", axis: "", add: "", pd: "" },
-  os: { sph: "", cyl: "", axis: "", add: "", pd: "" },
+  od: {
+    sph: "",
+    cyl: "",
+    axis: "",
+    add: "",
+    pd: "",
+  },
+  os: {
+    sph: "",
+    cyl: "",
+    axis: "",
+    add: "",
+    pd: "",
+  },
+  pdMode: "separate",
+  pdTotal: "",
 };
 
-/** Tabel ukuran lensa. Bisa diisi kalau onChange diberikan. */
-export function RxTable({ rx, onChange }: { rx: Rx; onChange?: (rx: Rx) => void }) {
-  const cols = ["sph", "cyl", "axis", "add", "pd"] as const;
+export function RxTable({
+  rx,
+  onChange,
+}: {
+  rx: Rx;
+  onChange?: (rx: Rx) => void;
+}) {
+  const cols = ["sph", "cyl", "axis", "add"] as const;
+
+  const totalMode = rx.pdMode === "total";
+
+  const parseNumber = (value: string) => {
+    const number = Number(value.replace(",", "."));
+    return Number.isFinite(number) ? number : 0;
+  };
+
+  const total = totalMode
+    ? parseNumber(rx.pdTotal ?? "")
+    : parseNumber(rx.od.pd) + parseNumber(rx.os.pd);
+
+  function updateValue(
+    side: "od" | "os",
+    field: keyof Rx["od"],
+    value: string
+  ) {
+    onChange?.({
+      ...rx,
+      [side]: {
+        ...rx[side],
+        [field]: value,
+      },
+    });
+  }
+
+  function changePower(
+    side: "od" | "os",
+    field: "sph" | "cyl" | "add",
+    amount: number
+  ) {
+    const current = parseNumber(rx[side][field]);
+    const next = current + amount;
+
+    updateValue(
+      side,
+      field,
+      `${next > 0 ? "+" : ""}${next.toFixed(2)}`
+    );
+  }
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-center text-sm tabular-nums">
-        <thead className="text-xs uppercase text-slate-500">
-          <tr><th className="p-1 text-left">Mata</th>{cols.map((c) => <th key={c} className="p-1">{c}</th>)}</tr>
-        </thead>
-        <tbody>
-          {(["od", "os"] as const).map((side) => (
-            <tr key={side} className="border-t border-slate-100">
-              <th className="whitespace-nowrap p-1 text-left">{side === "od" ? "Kanan (OD)" : "Kiri (OS)"}</th>
+    <div className="space-y-4">
+      {/* TABEL RESEP MATA */}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[480px] text-center text-sm tabular-nums">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="p-3 text-left">Mata</th>
+
               {cols.map((c) => (
-                <td key={c} className="p-1">
-                  {onChange ? (
-                    <input aria-label={`${side} ${c}`} inputMode="decimal" className={`${input} min-w-16 px-1 text-center`}
-                      value={rx[side][c]} onChange={(e) => onChange({ ...rx, [side]: { ...rx[side], [c]: e.target.value } })} />
-                  ) : (
-                    rx[side][c] || "-"
-                  )}
-                </td>
+                <th key={c} className="p-3">
+                  {c}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+
+          <tbody>
+            {(["od", "os"] as const).map((side) => (
+              <tr
+                key={side}
+                className="border-b border-slate-100"
+              >
+                <th className="whitespace-nowrap p-2 text-left">
+                  <span className="mr-2 rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-700">
+                    {side === "od" ? "R" : "L"}
+                  </span>
+
+                  {side === "od"
+                    ? "OD (Kanan)"
+                    : "OS (Kiri)"}
+                </th>
+
+                {cols.map((c) => (
+                  <td key={c} className="p-1.5">
+                    {onChange ? (
+                      <div className="flex items-center justify-center rounded-lg border border-slate-200 bg-white">
+                        {c !== "axis" && (
+                          <button
+                            type="button"
+                            aria-label={`Kurangi ${side} ${c}`}
+                            className="cursor-pointer rounded-l-lg px-2 py-2 text-slate-600 hover:bg-slate-100"
+                            onClick={() =>
+                              changePower(side, c, -0.25)
+                            }
+                          >
+                            −
+                          </button>
+                        )}
+
+                        <input
+                          aria-label={`${side} ${c}`}
+                          type={
+                            c === "axis"
+                              ? "number"
+                              : "text"
+                          }
+                          inputMode={
+                            c === "axis"
+                              ? "numeric"
+                              : "decimal"
+                          }
+                          min={
+                            c === "axis" ? 1 : undefined
+                          }
+                          max={
+                            c === "axis" ? 180 : undefined
+                          }
+                          step={
+                            c === "axis" ? 1 : undefined
+                          }
+                          value={rx[side][c]}
+                          placeholder={
+                            c === "axis" ? "°" : "0.00"
+                          }
+                          onChange={(e) =>
+                            updateValue(
+                              side,
+                              c,
+                              e.target.value
+                            )
+                          }
+                          className="w-14 bg-transparent py-2 text-center font-semibold outline-none"
+                        />
+
+                        {c !== "axis" && (
+                          <button
+                            type="button"
+                            aria-label={`Tambah ${side} ${c}`}
+                            className="cursor-pointer rounded-r-lg px-2 py-2 text-slate-600 hover:bg-slate-100"
+                            onClick={() =>
+                              changePower(side, c, 0.25)
+                            }
+                          >
+                            +
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      rx[side][c] || "—"
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {onChange && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+          AXIS wajib diisi jika nilai CYL tidak nol
+          (rentang 1°–180°).
+        </div>
+      )}
+
+      {/* JARAK TITIK PUPIL */}
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <h3 className="text-sm font-bold">
+          Jarak Titik Pupil (PD)
+        </h3>
+
+        <p className="mb-4 mt-1 text-xs text-slate-500">
+          Masukkan jarak pupil sesuai hasil pemeriksaan.
+        </p>
+
+        {totalMode ? (
+          <Field label="Total PD (mm)">
+            {onChange ? (
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                className={input}
+                placeholder="Contoh: 62"
+                value={rx.pdTotal ?? ""}
+                onChange={(e) =>
+                  onChange({
+                    ...rx,
+                    pdTotal: e.target.value,
+                  })
+                }
+              />
+            ) : (
+              <span>{rx.pdTotal || "—"} mm</span>
+            )}
+          </Field>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="PD Mata Kanan (mm)">
+              {onChange ? (
+                <input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  className={input}
+                  placeholder="Contoh: 31"
+                  value={rx.od.pd}
+                  onChange={(e) =>
+                    updateValue(
+                      "od",
+                      "pd",
+                      e.target.value
+                    )
+                  }
+                />
+              ) : (
+                <span>{rx.od.pd || "—"} mm</span>
+              )}
+            </Field>
+
+            <Field label="PD Mata Kiri (mm)">
+              {onChange ? (
+                <input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  className={input}
+                  placeholder="Contoh: 31"
+                  value={rx.os.pd}
+                  onChange={(e) =>
+                    updateValue(
+                      "os",
+                      "pd",
+                      e.target.value
+                    )
+                  }
+                />
+              ) : (
+                <span>{rx.os.pd || "—"} mm</span>
+              )}
+            </Field>
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm font-bold text-[var(--admin-dark,#072f2e)]">
+            Total PD: {total.toFixed(1)} mm
+          </span>
+
+          {onChange && (
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+              <input
+                type="checkbox"
+                checked={totalMode}
+                className="accent-[var(--admin-dark,#072f2e)]"
+                onChange={(e) =>
+                  onChange({
+                    ...rx,
+                    pdMode: e.target.checked
+                      ? "total"
+                      : "separate",
+                  })
+                }
+              />
+
+              Hanya mengetahui total PD
+            </label>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

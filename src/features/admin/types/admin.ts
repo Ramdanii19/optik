@@ -10,8 +10,10 @@ export interface Eye {
 }
 
 export interface Rx {
-  od: Eye; // mata kanan
-  os: Eye; // mata kiri
+  od: Eye;
+  os: Eye;
+  pdMode?: "separate" | "total";
+  pdTotal?: string;
 }
 
 export interface LabProgress {
