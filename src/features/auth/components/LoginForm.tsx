@@ -24,7 +24,7 @@ import {
 
 import GoogleSignInIcon from "./GoogleSignInIcon";
 
-import { loginUser } from "@/services/userService";
+import { AuthApiError, loginUser } from "@/services/userService";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -33,6 +33,10 @@ export default function LoginForm() {
     useState(false);
 
   const [notice, setNotice] = useState("");
+
+  const [emailError, setEmailError] = useState("");
+
+  const [passwordError, setPasswordError] = useState("");
 
   const [loading, setLoading] =
     useState(false);
@@ -45,18 +49,37 @@ export default function LoginForm() {
     if (loading) return;
 
     setNotice("");
-    setLoading(true);
+    setEmailError("");
+    setPasswordError("");
 
     const formData =
       new FormData(event.currentTarget);
 
     const email = String(
       formData.get("email") || ""
-    );
+    ).trim();
 
     const password = String(
       formData.get("password") || ""
     );
+
+    let hasValidationError = false;
+    if (!email) {
+      setEmailError("Email wajib diisi.");
+      hasValidationError = true;
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setEmailError("Masukkan alamat email yang valid.");
+      hasValidationError = true;
+    }
+
+    if (!password) {
+      setPasswordError("Kata sandi wajib diisi.");
+      hasValidationError = true;
+    }
+
+    if (hasValidationError) return;
+
+    setLoading(true);
 
     try {
       const user = await loginUser({
@@ -70,6 +93,10 @@ export default function LoginForm() {
         router.replace("/");
       }
     } catch (error) {
+      if (error instanceof AuthApiError) {
+        setEmailError(error.fieldErrors.email ?? "");
+        setPasswordError(error.fieldErrors.password ?? "");
+      }
       setNotice(
         error instanceof Error
           ? error.message
@@ -99,6 +126,7 @@ export default function LoginForm() {
       <form
         aria-labelledby="login-heading"
         className="space-y-4"
+        noValidate
         onSubmit={handleSubmit}
       >
         <FormField
@@ -112,8 +140,15 @@ export default function LoginForm() {
           label="Email"
           name="email"
           placeholder="contoh: rina.wulandari@gmail.com"
+          autoCapitalize="none"
+          autoCorrect="off"
+          error={emailError}
           required
           type="email"
+          onChange={() => {
+            setEmailError("");
+            setNotice("");
+          }}
         />
 
         <div>
@@ -147,12 +182,17 @@ export default function LoginForm() {
             label="Kata sandi"
             name="password"
             placeholder="Masukkan kata sandi"
+            error={passwordError}
             required
             type={
               showPassword
                 ? "text"
                 : "password"
             }
+            onChange={() => {
+              setPasswordError("");
+              setNotice("");
+            }}
           />
 
           <div className="mt-1.5 text-right">
