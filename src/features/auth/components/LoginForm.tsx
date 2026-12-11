@@ -5,14 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import {
-  Alert,
-  AlertDescription,
-} from "@/components/ui/alert";
-
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import FormField from "@/components/custom-ui/FormField";
+import { toast } from "sonner";
 
 import {
   ArrowRight,
@@ -32,8 +28,6 @@ export default function LoginForm() {
   const [showPassword, setShowPassword] =
     useState(false);
 
-  const [notice, setNotice] = useState("");
-
   const [emailError, setEmailError] = useState("");
 
   const [passwordError, setPasswordError] = useState("");
@@ -48,7 +42,6 @@ export default function LoginForm() {
 
     if (loading) return;
 
-    setNotice("");
     setEmailError("");
     setPasswordError("");
 
@@ -97,11 +90,13 @@ export default function LoginForm() {
         setEmailError(error.fieldErrors.email ?? "");
         setPasswordError(error.fieldErrors.password ?? "");
       }
-      setNotice(
-        error instanceof Error
-          ? error.message
-          : "Terjadi kesalahan saat masuk."
-      );
+      toast.error("Gagal masuk", {
+        description:
+          error instanceof Error
+            ? error.message
+            : "Terjadi kesalahan saat masuk.",
+        duration: 6000,
+      });
     } finally {
       setLoading(false);
     }
@@ -147,7 +142,6 @@ export default function LoginForm() {
           type="email"
           onChange={() => {
             setEmailError("");
-            setNotice("");
           }}
         />
 
@@ -191,7 +185,6 @@ export default function LoginForm() {
             }
             onChange={() => {
               setPasswordError("");
-              setNotice("");
             }}
           />
 
@@ -253,9 +246,7 @@ export default function LoginForm() {
       <Button
         className="h-11 w-full rounded-xl border-border-light bg-surface text-xs font-medium text-ink hover:bg-surface-subtle"
         onClick={() =>
-          setNotice(
-            "Login dengan Google belum dikonfigurasi."
-          )
+          toast.info("Login dengan Google belum dikonfigurasi.")
         }
         type="button"
         variant="outline"
@@ -265,16 +256,6 @@ export default function LoginForm() {
         Masuk dengan Google
       </Button>
 
-      {notice && (
-        <Alert
-          className="mt-4 border-border bg-muted px-3 py-2 text-center"
-          role="status"
-        >
-          <AlertDescription className="text-xs text-muted-foreground">
-            {notice}
-          </AlertDescription>
-        </Alert>
-      )}
     </div>
   );
 }

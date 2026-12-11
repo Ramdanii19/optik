@@ -13,10 +13,6 @@ interface AuthSession {
   user: AuthUser;
 }
 
-interface DemoAccount extends AuthUser {
-  password: string;
-}
-
 interface LoginPayload {
   email: string;
   password: string;
@@ -29,6 +25,7 @@ interface RegisterPayload {
 
 const SESSION_KEY = "optik-demo-session";
 const AUTH_SESSION_KEY = "optik-auth-session";
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export class AuthApiError extends Error {
   constructor(
@@ -38,33 +35,6 @@ export class AuthApiError extends Error {
   ) {
     super(message);
     this.name = "AuthApiError";
-  }
-}
-
-// Akun dummy khusus development.
-// Bukan akun autentikasi production.
-const demoAccounts: DemoAccount[] = [
-  {
-    id: "ADMIN-001",
-    name: "Admin Toko",
-    email: "admin@example.com",
-    password: "AdminDemo123",
-    role: "admin",
-  },
-  {
-    id: "USER-001",
-    name: "Pelanggan Demo",
-    email: "user@example.com",
-    password: "UserDemo123",
-    role: "customer",
-  },
-];
-
-function ensureDevelopment() {
-  if (process.env.NODE_ENV !== "development") {
-    throw new Error(
-      "Autentikasi demo hanya tersedia dalam mode development."
-    );
   }
 }
 
@@ -111,7 +81,7 @@ function readStoredAuthSession(): AuthSession | null {
   }
 }
 
-function getLoginError(response: Response, payload: unknown): AuthApiError {
+function getAuthError(response: Response, payload: unknown): AuthApiError {
   const body = asRecord(payload);
   const error = asRecord(body?.error);
   const details = asRecord(error?.details);
@@ -140,6 +110,14 @@ function getLoginError(response: Response, payload: unknown): AuthApiError {
     );
   }
 
+  if (response.status === 409) {
+    return new AuthApiError(
+      message ?? "Email sudah terdaftar. Silakan masuk.",
+      response.status,
+      fieldErrors
+    );
+  }
+
   if (response.status === 422) {
     return new AuthApiError(
       message ?? "Periksa kembali data yang Anda masukkan.",
@@ -158,42 +136,42 @@ function getLoginError(response: Response, payload: unknown): AuthApiError {
 
   if (response.status >= 500) {
     return new AuthApiError(
-      "Layanan login sedang bermasalah. Coba beberapa saat lagi.",
+      "Layanan autentikasi sedang bermasalah. Coba beberapa saat lagi.",
       response.status,
       fieldErrors
     );
   }
 
   return new AuthApiError(
-    message ?? "Login gagal. Periksa kembali data Anda.",
+    message ?? "Permintaan autentikasi gagal. Periksa kembali data Anda.",
     response.status,
     fieldErrors
   );
 }
 
-export async function loginUser({
-  email,
-  password,
-}: LoginPayload): Promise<AuthUser> {
+async function requestAuth(
+  endpoint: "login" | "register",
+  { email, password }: LoginPayload
+): Promise<AuthSession> {
   const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
   if (!apiBaseUrl) {
     throw new Error("Konfigurasi NEXT_PUBLIC_API_URL belum diatur.");
   }
 
-  let loginUrl: string;
+  let requestUrl: string;
   try {
     const baseUrl = new URL(apiBaseUrl);
     if (baseUrl.protocol !== "https:" && baseUrl.protocol !== "http:") {
       throw new Error("Invalid API protocol");
     }
-    loginUrl = `${apiBaseUrl}/api/auth/login`;
+    requestUrl = `${apiBaseUrl}/api/auth/${endpoint}`;
   } catch {
     throw new Error("Konfigurasi NEXT_PUBLIC_API_URL tidak valid.");
   }
 
   let response: Response;
   try {
-    response = await fetch(loginUrl, {
+    response = await fetch(requestUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -216,12 +194,12 @@ export async function loginUser({
     payload = await response.json();
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
-    if (!response.ok) throw getLoginError(response, null);
-    throw new Error("Respons login dari server tidak valid.");
+    if (!response.ok) throw getAuthError(response, null);
+    throw new Error("Respons autentikasi dari server tidak valid.");
   }
 
   if (!response.ok) {
-    throw getLoginError(response, payload);
+    throw getAuthError(response, payload);
   }
 
   const body = asRecord(payload);
@@ -236,7 +214,7 @@ export async function loginUser({
     (role !== "ADMIN" && role !== "CUSTOMER") ||
     (responseUser.name !== null && typeof responseUser.name !== "string")
   ) {
-    throw new Error("Format respons login dari server tidak sesuai.");
+    throw new Error("Format respons autentikasi dari server tidak sesuai.");
   }
 
   const user: AuthUser = {
@@ -257,65 +235,41 @@ export async function loginUser({
     window.sessionStorage.removeItem(SESSION_KEY);
   } catch {
     throw new Error(
-      "Login berhasil, tetapi sesi tidak dapat disimpan di browser. Periksa pengaturan penyimpanan browser Anda."
+      "Autentikasi berhasil, tetapi sesi tidak dapat disimpan di browser. Periksa pengaturan penyimpanan browser Anda."
     );
   }
 
-  return user;
+  return { token: body.token, user };
+}
+
+export async function loginUser({
+  email,
+  password,
+}: LoginPayload): Promise<AuthUser> {
+  const session = await requestAuth("login", { email, password });
+  return session.user;
 }
 
 export async function registerUser({
   email,
   password,
 }: RegisterPayload): Promise<AuthUser> {
-  ensureDevelopment();
-
-  const normalizedEmail =
-    email.trim().toLowerCase();
-
-  if (
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
-      normalizedEmail
-    )
-  ) {
-    throw new Error(
-      "Format email tidak valid."
-    );
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!EMAIL_PATTERN.test(normalizedEmail)) {
+    throw new Error("Format email tidak valid.");
   }
-
   if (password.length < 8) {
-    throw new Error(
-      "Kata sandi minimal 8 karakter."
-    );
+    throw new Error("Kata sandi minimal 8 karakter.");
+  }
+  if (password.length > 72) {
+    throw new Error("Kata sandi maksimal 72 karakter.");
   }
 
-  const existingAccount =
-    demoAccounts.some(
-      (item) =>
-        item.email === normalizedEmail
-    );
-
-  if (existingAccount) {
-    throw new Error(
-      "Email sudah terdaftar."
-    );
-  }
-
-  // Registrasi simulasi.
-  // Tidak menyimpan password pengguna.
-  const user: AuthUser = {
-    id: crypto.randomUUID(),
-    name: normalizedEmail.split("@")[0],
+  const session = await requestAuth("register", {
     email: normalizedEmail,
-    role: "customer",
-  };
-
-  sessionStorage.setItem(
-    SESSION_KEY,
-    JSON.stringify(user)
-  );
-
-  return user;
+    password,
+  });
+  return session.user;
 }
 
 export function getCurrentUser(): AuthUser | null {
