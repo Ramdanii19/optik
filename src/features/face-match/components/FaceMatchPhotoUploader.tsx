@@ -12,14 +12,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = new Set([
   "image/jpeg",
   "image/png",
-  "image/heic",
-  "image/heif",
+  "image/webp",
 ]);
-const ACCEPTED_IMAGE_EXTENSION = /\.(jpe?g|png|heic|heif)$/i;
+const ACCEPTED_IMAGE_EXTENSION = /\.(jpe?g|png|webp)$/i;
 
 interface FaceMatchPhotoUploaderProps {
   onPhotoReady: (file: File) => void;
@@ -39,7 +38,7 @@ export default function FaceMatchPhotoUploader({
       ACCEPTED_IMAGE_EXTENSION.test(file.name);
 
     if (!hasSupportedType) {
-      setFileError("Pilih foto berformat JPG, PNG, atau HEIC.");
+      setFileError("Pilih foto berformat JPG, PNG, atau WEBP.");
       return;
     }
 
@@ -49,7 +48,7 @@ export default function FaceMatchPhotoUploader({
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      setFileError("Ukuran foto maksimal 10 MB.");
+      setFileError("Ukuran foto maksimal 8 MB.");
       return;
     }
 
@@ -76,7 +75,7 @@ export default function FaceMatchPhotoUploader({
         <Card className="gap-0 rounded-2xl border border-white/10 bg-white/10 p-3 text-white shadow-xl shadow-black/10 ring-0 backdrop-blur-md sm:p-4">
           <div>
             <input
-              accept="image/jpeg,image/png,image/heic,image/heif"
+              accept="image/jpeg,image/png,image/webp"
               aria-label="Pilih foto wajah"
               className="sr-only"
               onChange={handleInputChange}
@@ -95,7 +94,7 @@ export default function FaceMatchPhotoUploader({
                 Sudah punya foto?
               </CardTitle>
               <p className="mt-1.5 max-w-[240px] text-[10px] leading-4 text-white/75">
-                Foto wajah dari depan, JPG, PNG, atau HEIC hingga 10 MB.
+                Foto wajah dari depan, JPG, PNG, atau WEBP hingga 8 MB.
               </p>
               <button
                 className="mt-3 inline-flex min-h-9 w-full max-w-[220px] items-center justify-center gap-2 rounded-lg bg-white px-4 text-xs font-bold text-primary-dark transition-colors hover:bg-primary-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
