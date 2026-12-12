@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { logoutUser } from "@/services/userService";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,7 +16,8 @@ import {
   Settings,
 } from "lucide-react";
 
-import { frames } from "@/features/catalog/data/frames";
+import type { Frame } from "@/features/catalog/data/frames";
+import { fetchFrames } from "@/features/catalog/services/frameService";
 import PrescriptionTable, {
   emptyPrescription,
   prescriptionFields as fields,
@@ -27,6 +31,18 @@ import {
   frameLensOptions as lensOptions,
   frameLensSteps as steps,
 } from "@/features/lens/data/orderForms";
+import {
+  createOrder,
+  OrderApiError,
+  toFrameType,
+  toOptionalNumber,
+  toPrescriptionPayload,
+  type CreatedOrder,
+} from "@/features/orders/services/orderService";
+import {
+  readPrescription,
+  type PrescriptionOcrResult,
+} from "@/features/lens/services/prescriptionService";
 
 const cardClass =
   "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7";
@@ -45,6 +61,7 @@ function rupiah(value: number) {
 }
 
 export default function FrameLensOrderForm() {
+  const router = useRouter();
   const [step, setStep] = useState(1);
 
   const [mode, setMode] = useState<"manual" | "upload">(
@@ -57,6 +74,14 @@ export default function FrameLensOrderForm() {
   });
 
   const [file, setFile] = useState<File | null>(null);
+  const [ocrResult, setOcrResult] = useState<PrescriptionOcrResult | null>(null);
+  const [isOcrLoading, setIsOcrLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createdOrder, setCreatedOrder] = useState<CreatedOrder | null>(null);
+  const [frames, setFrames] = useState<Frame[]>([]);
+  const [framesLoading, setFramesLoading] = useState(true);
+  const [framesError, setFramesError] = useState("");
+  const [frameLoadAttempt, setFrameLoadAttempt] = useState(0);
 
   const [totalPdMode, setTotalPdMode] = useState(false);
   const [pdRight, setPdRight] = useState("");
@@ -66,9 +91,7 @@ export default function FrameLensOrderForm() {
   const [selectedLens, setSelectedLens] =
     useState("blue_light");
 
-  const [selectedFrameId, setSelectedFrameId] = useState(
-    frames[0]?.id ?? ""
-  );
+  const [selectedFrameId, setSelectedFrameId] = useState("");
 
   const [frameMode, setFrameMode] = useState<
     "catalog" | "own"
@@ -88,6 +111,33 @@ export default function FrameLensOrderForm() {
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
   const [finished, setFinished] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchFrames(controller.signal)
+      .then((items) => {
+        if (controller.signal.aborted) return;
+        setFrames(items);
+        setSelectedFrameId((current) =>
+          items.some((frame) => frame.id === current)
+            ? current
+            : items[0]?.id ?? ""
+        );
+      })
+      .catch((loadError: unknown) => {
+        if (controller.signal.aborted) return;
+        setFramesError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Katalog frame tidak dapat dimuat."
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setFramesLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [frameLoadAttempt]);
 
   const lens =
     lensOptions.find(
@@ -170,33 +220,41 @@ export default function FrameLensOrderForm() {
         setError("Silakan pilih berkas resep terlebih dahulu.");
         return false;
       }
-
-      return true;
+      if (!ocrResult) {
+        setError("Analisis foto resep terlebih dahulu.");
+        return false;
+      }
+      if (!ocrResult.isPrescription) {
+        setError("Foto tidak terbaca sebagai resep kacamata. Silakan unggah foto lain atau isi resep manual.");
+        return false;
+      }
     }
 
     for (const eye of ["od", "os"] as Eye[]) {
       const data = prescription[eye];
+      const sph = data.sph.trim().replace(",", ".");
+      const cyl = data.cyl.trim().replace(",", ".");
+      const add = data.add.trim().replace(",", ".");
 
       if (
-        data.sph.trim() === "" ||
-        !Number.isFinite(Number(data.sph))
+        (sph === "" && cyl === "") ||
+        (sph !== "" && !Number.isFinite(Number(sph)))
       ) {
-        setError("Masukkan nilai SPH kedua mata.");
+        setError("Isi SPH atau CYL untuk masing-masing mata. Isi 0 jika plano.");
         return false;
       }
 
       if (
-        (data.cyl !== "" &&
-          !Number.isFinite(Number(data.cyl))) ||
-        (data.add !== "" &&
-          !Number.isFinite(Number(data.add)))
+        (cyl !== "" && !Number.isFinite(Number(cyl))) ||
+        (add !== "" && !Number.isFinite(Number(add)))
       ) {
         setError("Nilai CYL dan ADD harus berupa angka.");
         return false;
       }
 
       if (
-        (Number(data.cyl) !== 0 || data.axis !== "") &&
+        cyl !== "" &&
+        Number(cyl) !== 0 &&
         (!data.axis ||
           !Number.isInteger(Number(data.axis)) ||
           Number(data.axis) < 1 ||
@@ -229,11 +287,44 @@ export default function FrameLensOrderForm() {
     return true;
   }
 
-  function nextStep() {
+  async function nextStep() {
     setError("");
 
-    if (step === 1 && !validatePrescription()) {
-      return;
+    if (step === 1) {
+      if (mode === "upload" && file && !ocrResult) {
+        setIsOcrLoading(true);
+        try {
+          const result = await readPrescription(file);
+          setOcrResult(result);
+          setPrescription(result.form);
+          if (result.pd.total !== null) {
+            setTotalPdMode(true);
+            setPdTotal(String(result.pd.total));
+            setPdRight("");
+            setPdLeft("");
+          } else {
+            setTotalPdMode(false);
+            setPdRight(result.pd.right === null ? "" : String(result.pd.right));
+            setPdLeft(result.pd.left === null ? "" : String(result.pd.left));
+            setPdTotal("");
+          }
+          setError(
+            result.isPrescription
+              ? "Hasil OCR sudah terisi. Periksa dan koreksi resep serta PD sebelum melanjutkan."
+              : "Foto tidak terbaca sebagai resep kacamata. Coba foto lain atau isi resep manual."
+          );
+        } catch (ocrError) {
+          setError(
+            ocrError instanceof Error
+              ? ocrError.message
+              : "Foto resep tidak dapat diproses. Coba lagi."
+          );
+        } finally {
+          setIsOcrLoading(false);
+        }
+        return;
+      }
+      if (!validatePrescription()) return;
     }
 
     if (step === 2) {
@@ -244,9 +335,14 @@ export default function FrameLensOrderForm() {
 
       if (
         frameMode === "own" &&
-        (!ownFrameName.trim() || !ownFrameSize.trim())
+        (!ownFrameName.trim() ||
+          !/^(\d{2})\s*[-–]\s*(\d{2})\s*[-–]\s*(\d{2,3})$/.test(ownFrameSize.trim()))
       ) {
-        setError("Lengkapi informasi frame milik Anda.");
+        setError("Isi nama frame dan ukuran dengan format lebar-bridge-panjang, misalnya 52-18-145.");
+        return;
+      }
+      if (notes.length > 500) {
+        setError("Catatan maksimal 500 karakter.");
         return;
       }
     }
@@ -254,7 +350,7 @@ export default function FrameLensOrderForm() {
     goToStep(step + 1);
   }
 
-  function finishOrder() {
+  async function finishOrder() {
     if (!consent) {
       setError(
         "Setujui ketentuan pemesanan terlebih dahulu."
@@ -264,12 +360,83 @@ export default function FrameLensOrderForm() {
     }
 
     setError("");
-    setFinished(true);
-
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
+    setIsSubmitting(true);
+    try {
+      const ownDimensions =
+        frameMode === "own" ? /^(\d{2})\s*[-–]\s*(\d{2})\s*[-–]\s*(\d{2,3})$/.exec(ownFrameSize.trim()) : null;
+      const catalogWidth = Number(frameDimensions[0]);
+      const catalogBridge = Number(frameDimensions[1]);
+      const ownWidth = ownDimensions ? Number(ownDimensions[1]) : null;
+      const ownBridge = ownDimensions ? Number(ownDimensions[2]) : null;
+      const orderNotes = [
+        frameMode === "own"
+          ? `Frame milik pelanggan: ${ownFrameName.trim()}, ukuran ${ownFrameSize.trim()}`
+          : "",
+        notes.trim(),
+      ]
+        .filter(Boolean)
+        .join("\n");
+      if (orderNotes.length > 500) {
+        setError("Gabungan catatan dan informasi frame melebihi 500 karakter. Ringkas catatan Anda.");
+        return;
+      }
+      const order = await createOrder({
+        type: frameMode === "catalog" ? "FRAME_LENS" : "LENS_ONLY",
+        ...(frameMode === "catalog" ? { frameId: selectedFrameId } : {}),
+        lensId: selectedLens,
+        prescription: toPrescriptionPayload(prescription),
+        prescriptionSource: mode === "upload" ? "OCR" : "MANUAL",
+        prescriptionWarnings:
+          mode === "upload"
+            ? ocrResult?.warnings.map((warning) => warning.code) ?? []
+            : [],
+        pd: {
+          right: totalPdMode ? null : toOptionalNumber(pdRight),
+          left: totalPdMode ? null : toOptionalNumber(pdLeft),
+          total: totalPdMode ? toOptionalNumber(pdTotal) : null,
+        },
+        frameWidth:
+          frameMode === "own"
+            ? ownWidth
+            : Number.isInteger(catalogWidth) && catalogWidth > 0
+              ? catalogWidth
+              : null,
+        bridgeWidth:
+          frameMode === "own"
+            ? ownBridge
+            : Number.isInteger(catalogBridge) && catalogBridge > 0
+              ? catalogBridge
+              : null,
+        frameType: toFrameType(frameMode === "own" ? ownFrameType : ""),
+        notes: orderNotes || undefined,
+        consent: true,
+      });
+      setCreatedOrder(order);
+      setFinished(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (submitError) {
+      if (submitError instanceof OrderApiError && submitError.status === 401) {
+        logoutUser();
+        toast.error("Sesi berakhir", {
+          description: "Silakan masuk kembali untuk membuat pesanan.",
+        });
+        router.push("/login");
+        return;
+      }
+      if (submitError instanceof OrderApiError && Object.keys(submitError.fieldErrors).length > 0) {
+        setError(
+          `${submitError.message}\n${Object.values(submitError.fieldErrors).join("\n")}`
+        );
+        return;
+      }
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Pesanan tidak dapat dibuat. Coba lagi."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -295,29 +462,48 @@ export default function FrameLensOrderForm() {
             </div>
 
             <h2 className="font-serif text-3xl font-bold text-[#0F4C4A]">
-              Ringkasan Paket Siap
+              Pesanan Berhasil Dibuat
             </h2>
 
             <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-gray-500">
-              Data paket frame dan lensa telah dilengkapi.
-              Verifikasi laboratorium, penyimpanan pesanan,
-              dan pembayaran belum terhubung ke server.
+              Pesanan Anda sudah tersimpan. Simpan kode pesanan ini
+              untuk referensi saat menghubungi optik.
             </p>
 
-            <div className="my-6 font-serif text-3xl font-bold text-[#0F4C4A]">
-              {rupiah(totalPrice)}
+            <div className="mx-auto my-7 max-w-lg rounded-xl bg-gray-50 p-5 text-left">
+              <div className="flex justify-between gap-4 border-b pb-3 text-sm">
+                <span className="text-gray-500">Kode pesanan</span>
+                <strong>{createdOrder?.code}</strong>
+              </div>
+              <div className="flex justify-between gap-4 border-b py-3 text-sm">
+                <span className="text-gray-500">Status</span>
+                <strong>
+                  {createdOrder?.status === "PENDING_PAYMENT"
+                    ? "Menunggu Pembayaran"
+                    : createdOrder?.status}
+                </strong>
+              </div>
+              <div className="flex justify-between gap-4 border-b py-3 text-sm">
+                <span className="text-gray-500">Frame</span>
+                <strong>{rupiah(createdOrder?.price.frame ?? 0)}</strong>
+              </div>
+              <div className="flex justify-between gap-4 border-b py-3 text-sm">
+                <span className="text-gray-500">Lensa</span>
+                <strong>{rupiah(createdOrder?.price.lens ?? 0)}</strong>
+              </div>
+              <div className="flex justify-between gap-4 border-b py-3 text-sm">
+                <span className="text-gray-500">Pengiriman</span>
+                <strong>{rupiah(createdOrder?.price.shipping ?? 0)}</strong>
+              </div>
+              <div className="flex justify-between gap-4 pt-3">
+                <span className="font-semibold">Total dari server</span>
+                <strong className="text-[#0F4C4A]">
+                  {rupiah(createdOrder?.price.total ?? 0)}
+                </strong>
+              </div>
             </div>
 
             <div className="flex flex-wrap justify-center gap-3">
-
-              <button
-                type="button"
-                className={secondaryButton}
-                onClick={() => setFinished(false)}
-              >
-                Lihat Ringkasan
-              </button>
-
               <Link href="/lensa" className={primaryButton}>
                 Kembali ke Lensa
               </Link>
@@ -356,7 +542,8 @@ export default function FrameLensOrderForm() {
 
                 </div>
 
-                {frameMode === "catalog" && selectedFrame ? (
+                {frameMode === "catalog" ? (
+                  selectedFrame ? (
 
                   <div className="my-5 rounded-xl bg-[#F4F6F6] p-5">
 
@@ -377,6 +564,14 @@ export default function FrameLensOrderForm() {
                     </p>
 
                   </div>
+
+                  ) : (
+                    <div className="my-5 rounded-xl bg-[#F4F6F6] p-8 text-center text-sm text-gray-500">
+                      {framesLoading
+                        ? "Memuat frame katalog..."
+                        : "Pilih frame dari katalog untuk melihat spesifikasinya."}
+                    </div>
+                  )
 
                 ) : (
 
@@ -638,17 +833,18 @@ export default function FrameLensOrderForm() {
                         </h3>
 
                         <p className="my-3 text-xs text-gray-500">
-                          JPG, PNG atau PDF. Maksimal 10 MB.
+                          JPG, PNG, atau WEBP. Maksimal 8 MB.
                         </p>
 
-                        <label className="inline-block cursor-pointer rounded-xl border bg-white px-5 py-3 text-sm font-semibold">
+                        <label className={`inline-block rounded-xl border bg-white px-5 py-3 text-sm font-semibold ${isOcrLoading ? "cursor-wait opacity-60" : "cursor-pointer"}`}>
 
                           Pilih Berkas
 
                           <input
                             type="file"
-                            accept="image/jpeg,image/png,application/pdf"
+                            accept="image/jpeg,image/png,image/webp"
                             className="hidden"
+                            disabled={isOcrLoading || isSubmitting}
                             onChange={(event) => {
                               const selected =
                                 event.target.files?.[0];
@@ -659,19 +855,30 @@ export default function FrameLensOrderForm() {
                                 ![
                                   "image/jpeg",
                                   "image/png",
-                                  "application/pdf",
+                                  "image/webp",
                                 ].includes(selected.type) ||
-                                selected.size > 10 * 1024 * 1024
+                                selected.size === 0 ||
+                                selected.size > 8 * 1024 * 1024
                               ) {
                                 setFile(null);
+                                setOcrResult(null);
                                 setError(
-                                  "Gunakan JPG, PNG atau PDF maksimal 10 MB."
+                                  "Gunakan JPG, PNG, atau WEBP maksimal 8 MB."
                                 );
                                 event.target.value = "";
                                 return;
                               }
 
                               setFile(selected);
+                              setOcrResult(null);
+                              setPrescription({
+                                od: { ...emptyPrescription },
+                                os: { ...emptyPrescription },
+                              });
+                              setPdRight("");
+                              setPdLeft("");
+                              setPdTotal("");
+                              setTotalPdMode(false);
                               setError("");
                               event.target.value = "";
                             }}
@@ -687,7 +894,10 @@ export default function FrameLensOrderForm() {
 
                             <button
                               type="button"
-                              onClick={() => setFile(null)}
+                              onClick={() => {
+                                setFile(null);
+                                setOcrResult(null);
+                              }}
                               className="ml-3 text-red-600 underline"
                             >
                               Hapus
@@ -695,6 +905,49 @@ export default function FrameLensOrderForm() {
 
                           </div>
 
+                        )}
+
+                        {isOcrLoading && (
+                          <p role="status" className="mt-4 text-sm text-gray-500">
+                            Membaca data resep...
+                          </p>
+                        )}
+
+                        {ocrResult && (
+                          <div className="mt-6 space-y-5 text-left">
+                            <div className={`rounded-lg p-4 text-sm ${ocrResult.isPrescription ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>
+                              {ocrResult.isPrescription
+                                ? "Hasil OCR terisi. Pastikan semua angka sudah sesuai resep asli."
+                                : "Foto belum terdeteksi sebagai resep kacamata. Anda masih dapat mengisi resep secara manual."}
+                              {ocrResult.warnings.length > 0 && (
+                                <ul className="mt-2 list-inside list-disc">
+                                  {ocrResult.warnings.map((warning) => (
+                                    <li key={warning.code}>{warning.message}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+                            <PrescriptionTable
+                              prescription={prescription}
+                              onPrescriptionChange={updatePrescription}
+                              onPowerChange={changePower}
+                              eyeCellClassName="whitespace-nowrap p-3"
+                              showAxisNoticeIcon
+                            />
+                            <PupilDistanceFields
+                              totalPdMode={totalPdMode}
+                              pdRight={pdRight}
+                              pdLeft={pdLeft}
+                              pdTotal={pdTotal}
+                              totalPd={totalPD}
+                              inputClass={inputClass}
+                              onTotalPdModeChange={setTotalPdMode}
+                              onPdRightChange={setPdRight}
+                              onPdLeftChange={setPdLeft}
+                              onPdTotalChange={setPdTotal}
+                              descriptionClassName="mb-5 mt-2 text-xs text-gray-500"
+                            />
+                          </div>
                         )}
 
                       </div>
@@ -906,6 +1159,27 @@ export default function FrameLensOrderForm() {
 
                       <div className="space-y-3">
 
+                        {framesLoading ? (
+                          <p role="status" className="rounded-xl bg-gray-50 p-5 text-center text-sm text-gray-500">
+                            Memuat katalog frame...
+                          </p>
+                        ) : framesError ? (
+                          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+                            <p>{framesError}</p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFramesLoading(true);
+                                setFramesError("");
+                                setFrameLoadAttempt((attempt) => attempt + 1);
+                              }}
+                              className="mt-3 font-semibold underline"
+                            >
+                              Coba lagi
+                            </button>
+                          </div>
+                        ) : (
+                          <>
                         {visibleFrames.map((frame) => (
 
                           <button
@@ -984,6 +1258,8 @@ export default function FrameLensOrderForm() {
                             Frame tidak ditemukan.
                           </p>
 
+                        )}
+                          </>
                         )}
 
                       </div>
@@ -1190,6 +1466,7 @@ export default function FrameLensOrderForm() {
                     <textarea
                       rows={3}
                       value={notes}
+                      maxLength={500}
                       onChange={(event) =>
                         setNotes(event.target.value)
                       }
@@ -1410,8 +1687,33 @@ export default function FrameLensOrderForm() {
 
                     ) : (
 
-                      <div className="break-all rounded-xl bg-gray-50 p-4 text-sm">
-                        Berkas resep: {file?.name}
+                      <div className="space-y-4">
+                        <div className="break-all rounded-xl bg-gray-50 p-4 text-sm">
+                          Berkas resep: {file?.name}
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-center text-sm">
+                            <thead className="bg-gray-50 text-xs text-gray-500">
+                              <tr>
+                                <th className="p-3">MATA</th>
+                                {fields.map((field) => (
+                                  <th key={field} className="p-3 uppercase">{field}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(["od", "os"] as Eye[]).map((eye) => (
+                                <tr key={eye} className="border-b">
+                                  <td className="p-3 font-bold">{eye.toUpperCase()}</td>
+                                  {fields.map((field) => (
+                                    <td key={field} className="p-3">{prescription[eye][field] || "—"}</td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <p className="text-sm">Total PD: <strong>{totalPD} mm</strong></p>
                       </div>
 
                     )}
@@ -1469,7 +1771,7 @@ export default function FrameLensOrderForm() {
 
                 <div
                   role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                  className="whitespace-pre-line rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
                 >
                   {error}
                 </div>
@@ -1499,6 +1801,7 @@ export default function FrameLensOrderForm() {
                     type="button"
                     onClick={() => goToStep(step - 1)}
                     className={secondaryButton}
+                    disabled={isSubmitting || isOcrLoading}
                   >
 
                     <ArrowLeft size={16} />
@@ -1516,14 +1819,19 @@ export default function FrameLensOrderForm() {
                   onClick={
                     step === 3 ? finishOrder : nextStep
                   }
-                  className={primaryButton}
+                  className={`${primaryButton} disabled:cursor-not-allowed disabled:opacity-60`}
+                  disabled={isSubmitting || isOcrLoading}
                 >
 
-                  {step === 1
-                    ? "Lanjut ke Pilih Frame"
-                    : step === 2
-                    ? "Lanjut ke Ringkasan & Pembayaran"
-                    : "Konfirmasi Ringkasan"}
+                  {isOcrLoading
+                    ? "Membaca Foto Resep..."
+                    : isSubmitting
+                      ? "Membuat Pesanan..."
+                      : step === 1
+                        ? "Lanjut ke Pilih Frame"
+                        : step === 2
+                          ? "Lanjut ke Ringkasan & Pembayaran"
+                          : "Konfirmasi Ringkasan"}
 
                   <ArrowRight size={16} />
 

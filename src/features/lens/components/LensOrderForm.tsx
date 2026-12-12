@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { logoutUser } from "@/services/userService";
 import PrescriptionTable, {
     emptyPrescription,
     prescriptionFields as fields,
@@ -15,6 +18,18 @@ import {
     lensOnlyOptions as lensOptions,
     lensOnlySteps as steps,
 } from "@/features/lens/data/orderForms";
+import {
+    createOrder,
+    OrderApiError,
+    toFrameType,
+    toOptionalNumber,
+    toPrescriptionPayload,
+    type CreatedOrder,
+} from "@/features/orders/services/orderService";
+import {
+    readPrescription,
+    type PrescriptionOcrResult,
+} from "@/features/lens/services/prescriptionService";
 
 const inputClass =
     "w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#0F4C4A]";
@@ -33,6 +48,7 @@ function rupiah(value: number) {
 }
 
 export default function LensOrderForm() {
+    const router = useRouter();
     const [step, setStep] = useState(1);
     const [mode, setMode] = useState<"manual" | "upload">("manual");
 
@@ -42,6 +58,10 @@ export default function LensOrderForm() {
     });
 
     const [file, setFile] = useState<File | null>(null);
+    const [ocrResult, setOcrResult] = useState<PrescriptionOcrResult | null>(null);
+    const [isOcrLoading, setIsOcrLoading] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [createdOrder, setCreatedOrder] = useState<CreatedOrder | null>(null);
 
     const [totalPdMode, setTotalPdMode] = useState(false);
     const [pdRight, setPdRight] = useState("");
@@ -118,33 +138,41 @@ export default function LensOrderForm() {
                 setError("Silakan pilih berkas resep terlebih dahulu.");
                 return false;
             }
-
-            return true;
+            if (!ocrResult) {
+                setError("Analisis foto resep terlebih dahulu.");
+                return false;
+            }
+            if (!ocrResult.isPrescription) {
+                setError("Foto tidak terbaca sebagai resep kacamata. Silakan unggah foto lain atau isi resep manual.");
+                return false;
+            }
         }
 
         for (const eye of ["od", "os"] as Eye[]) {
             const data = prescription[eye];
+            const sph = data.sph.trim().replace(",", ".");
+            const cyl = data.cyl.trim().replace(",", ".");
+            const add = data.add.trim().replace(",", ".");
 
             if (
-                data.sph.trim() === "" ||
-                !Number.isFinite(Number(data.sph))
+                (sph === "" && cyl === "") ||
+                (sph !== "" && !Number.isFinite(Number(sph)))
             ) {
-                setError("Masukkan nilai SPH kedua mata.");
+                setError("Isi SPH atau CYL untuk masing-masing mata. Isi 0 jika plano.");
                 return false;
             }
 
             if (
-                (data.cyl !== "" &&
-                    !Number.isFinite(Number(data.cyl))) ||
-                (data.add !== "" &&
-                    !Number.isFinite(Number(data.add)))
+                (cyl !== "" && !Number.isFinite(Number(cyl))) ||
+                (add !== "" && !Number.isFinite(Number(add)))
             ) {
                 setError("Nilai CYL dan ADD harus berupa angka.");
                 return false;
             }
 
             if (
-                Number(data.cyl) !== 0 &&
+                cyl !== "" &&
+                Number(cyl) !== 0 &&
                 (!data.axis ||
                     !Number.isInteger(Number(data.axis)) ||
                     Number(data.axis) < 1 ||
@@ -170,10 +198,43 @@ export default function LensOrderForm() {
         return true;
     }
 
-    function nextStep() {
+    async function nextStep() {
         setError("");
 
         if (step === 1) {
+            if (mode === "upload" && file && !ocrResult) {
+                setIsOcrLoading(true);
+                try {
+                    const result = await readPrescription(file);
+                    setOcrResult(result);
+                    setPrescription(result.form);
+                    if (result.pd.total !== null) {
+                        setTotalPdMode(true);
+                        setPdTotal(String(result.pd.total));
+                        setPdRight("");
+                        setPdLeft("");
+                    } else {
+                        setTotalPdMode(false);
+                        setPdRight(result.pd.right === null ? "" : String(result.pd.right));
+                        setPdLeft(result.pd.left === null ? "" : String(result.pd.left));
+                        setPdTotal("");
+                    }
+                    setError(
+                        result.isPrescription
+                            ? "Hasil OCR sudah terisi. Periksa dan koreksi resep serta PD sebelum melanjutkan."
+                            : "Foto tidak terbaca sebagai resep kacamata. Coba foto lain atau isi resep manual."
+                    );
+                } catch (ocrError) {
+                    setError(
+                        ocrError instanceof Error
+                            ? ocrError.message
+                            : "Foto resep tidak dapat diproses. Coba lagi."
+                    );
+                } finally {
+                    setIsOcrLoading(false);
+                }
+                return;
+            }
             if (!validatePrescription()) return;
         }
 
@@ -184,9 +245,12 @@ export default function LensOrderForm() {
                 !frameHeight ||
                 Number(frameWidth) <= 0 ||
                 Number(bridgeWidth) <= 0 ||
-                Number(frameHeight) <= 0
+                Number(frameHeight) <= 0 ||
+                !Number.isInteger(Number(frameWidth)) ||
+                !Number.isInteger(Number(bridgeWidth)) ||
+                !Number.isInteger(Number(frameHeight))
             ) {
-                setError("Lengkapi seluruh ukuran frame terlebih dahulu.");
+                setError("Isi seluruh ukuran frame dengan angka bulat dalam milimeter.");
                 return;
             }
         }
@@ -194,15 +258,62 @@ export default function LensOrderForm() {
         goToStep(step + 1);
     }
 
-    function finishOrder() {
+    async function finishOrder() {
         if (!consent) {
             setError("Setujui ketentuan pemesanan terlebih dahulu.");
             return;
         }
 
         setError("");
-        setFinished(true);
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        setIsSubmitting(true);
+        try {
+            const order = await createOrder({
+                type: "LENS_ONLY",
+                lensId: selectedLens,
+                prescription: toPrescriptionPayload(prescription),
+                prescriptionSource: mode === "upload" ? "OCR" : "MANUAL",
+                prescriptionWarnings:
+                    mode === "upload"
+                        ? ocrResult?.warnings.map((warning) => warning.code) ?? []
+                        : [],
+                pd: {
+                    right: totalPdMode ? null : toOptionalNumber(pdRight),
+                    left: totalPdMode ? null : toOptionalNumber(pdLeft),
+                    total: totalPdMode ? toOptionalNumber(pdTotal) : null,
+                },
+                frameWidth: toOptionalNumber(frameWidth),
+                bridgeWidth: toOptionalNumber(bridgeWidth),
+                frameHeight: toOptionalNumber(frameHeight),
+                frameType: toFrameType(frameType),
+                notes: notes.trim() || undefined,
+                consent: true,
+            });
+            setCreatedOrder(order);
+            setFinished(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        } catch (submitError) {
+            if (submitError instanceof OrderApiError && submitError.status === 401) {
+                logoutUser();
+                toast.error("Sesi berakhir", {
+                    description: "Silakan masuk kembali untuk membuat pesanan.",
+                });
+                router.push("/login");
+                return;
+            }
+            if (submitError instanceof OrderApiError && Object.keys(submitError.fieldErrors).length > 0) {
+                setError(
+                    `${submitError.message}\n${Object.values(submitError.fieldErrors).join("\n")}`
+                );
+                return;
+            }
+            setError(
+                submitError instanceof Error
+                    ? submitError.message
+                    : "Pesanan tidak dapat dibuat. Coba lagi."
+            );
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
     return (
@@ -224,23 +335,44 @@ export default function LensOrderForm() {
                         </div>
 
                         <h2 className="font-serif text-3xl font-bold text-[#0F4C4A]">
-                            Ringkasan Pesanan Siap
+                            Pesanan Berhasil Dibuat
                         </h2>
 
                         <p className="mx-auto mt-3 max-w-md text-gray-500">
-                            Data pemesanan telah dilengkapi. Pengiriman
-                            resep ke laboratorium dan pembayaran belum
-                            terhubung ke server.
+                            Pesanan Anda sudah tersimpan. Simpan kode pesanan ini
+                            untuk referensi saat menghubungi optik.
                         </p>
 
-                        <div className="mt-6 flex flex-wrap justify-center gap-3">
-                            <button
-                                className={secondaryButton}
-                                onClick={() => setFinished(false)}
-                            >
-                                Lihat Ringkasan
-                            </button>
+                        <div className="mx-auto my-7 max-w-md rounded-xl bg-gray-50 p-5 text-left">
+                            <div className="flex justify-between gap-4 border-b pb-3 text-sm">
+                                <span className="text-gray-500">Kode pesanan</span>
+                                <strong>{createdOrder?.code}</strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b py-3 text-sm">
+                                <span className="text-gray-500">Status</span>
+                                <strong>
+                                    {createdOrder?.status === "PENDING_PAYMENT"
+                                        ? "Menunggu Pembayaran"
+                                        : createdOrder?.status}
+                                </strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b py-3 text-sm">
+                                <span className="text-gray-500">Lensa</span>
+                                <strong>{rupiah(createdOrder?.price.lens ?? 0)}</strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b py-3 text-sm">
+                                <span className="text-gray-500">Pengiriman</span>
+                                <strong>{rupiah(createdOrder?.price.shipping ?? 0)}</strong>
+                            </div>
+                            <div className="flex justify-between gap-4 pt-3">
+                                <span className="font-semibold">Total dari server</span>
+                                <strong className="text-[#0F4C4A]">
+                                    {rupiah(createdOrder?.price.total ?? 0)}
+                                </strong>
+                            </div>
+                        </div>
 
+                        <div className="mt-6 flex flex-wrap justify-center gap-3">
                             <Link href="/lensa" className={primaryButton}>
                                 Kembali ke Lensa
                             </Link>
@@ -469,15 +601,16 @@ export default function LensOrderForm() {
                                                 </h3>
 
                                                 <p className="my-3 text-xs text-gray-500">
-                                                    Format JPG, PNG atau PDF. Maksimal 10 MB.
+                                                    JPG, PNG, atau WEBP. Maksimal 8 MB.
                                                 </p>
 
-                                                <label className="inline-block cursor-pointer rounded-lg border bg-white px-5 py-3 text-sm font-semibold">
+                                                <label className={`inline-block rounded-lg border bg-white px-5 py-3 text-sm font-semibold ${isOcrLoading ? "cursor-wait opacity-60" : "cursor-pointer"}`}>
                                                     Pilih Berkas
                                                     <input
                                                         type="file"
-                                                        accept="image/jpeg,image/png,application/pdf"
+                                                        accept="image/jpeg,image/png,image/webp"
                                                         className="hidden"
+                                                        disabled={isOcrLoading || isSubmitting}
                                                         onChange={(event) => {
                                                             const selected = event.target.files?.[0];
 
@@ -487,20 +620,32 @@ export default function LensOrderForm() {
                                                                 ![
                                                                     "image/jpeg",
                                                                     "image/png",
-                                                                    "application/pdf",
+                                                                    "image/webp",
                                                                 ].includes(selected.type) ||
-                                                                selected.size > 10 * 1024 * 1024
+                                                                selected.size === 0 ||
+                                                                selected.size > 8 * 1024 * 1024
                                                             ) {
                                                                 setFile(null);
+                                                                setOcrResult(null);
                                                                 setError(
-                                                                    "Gunakan JPG, PNG atau PDF maksimal 10 MB."
+                                                                    "Gunakan JPG, PNG, atau WEBP maksimal 8 MB."
                                                                 );
                                                                 event.target.value = "";
                                                                 return;
                                                             }
 
                                                             setFile(selected);
+                                                            setOcrResult(null);
+                                                            setPrescription({
+                                                                od: { ...emptyPrescription },
+                                                                os: { ...emptyPrescription },
+                                                            });
+                                                            setPdRight("");
+                                                            setPdLeft("");
+                                                            setPdTotal("");
+                                                            setTotalPdMode(false);
                                                             setError("");
+                                                            event.target.value = "";
                                                         }}
                                                     />
                                                 </label>
@@ -511,11 +656,55 @@ export default function LensOrderForm() {
 
                                                         <button
                                                             type="button"
-                                                            onClick={() => setFile(null)}
+                                                            onClick={() => {
+                                                                setFile(null);
+                                                                setOcrResult(null);
+                                                            }}
                                                             className="ml-3 text-red-600 underline"
                                                         >
                                                             Hapus
                                                         </button>
+                                                    </div>
+                                                )}
+
+                                                {isOcrLoading && (
+                                                    <p role="status" className="mt-4 text-sm text-gray-500">
+                                                        Membaca data resep...
+                                                    </p>
+                                                )}
+
+                                                {ocrResult && (
+                                                    <div className="mt-6 space-y-5 text-left">
+                                                        <div className={`rounded-lg p-4 text-sm ${ocrResult.isPrescription ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>
+                                                            {ocrResult.isPrescription
+                                                                ? "Hasil OCR terisi. Pastikan semua angka sudah sesuai resep asli."
+                                                                : "Foto belum terdeteksi sebagai resep kacamata. Anda masih dapat mengisi resep secara manual."}
+                                                            {ocrResult.warnings.length > 0 && (
+                                                                <ul className="mt-2 list-inside list-disc">
+                                                                    {ocrResult.warnings.map((warning) => (
+                                                                        <li key={warning.code}>{warning.message}</li>
+                                                                    ))}
+                                                                </ul>
+                                                            )}
+                                                        </div>
+                                                        <PrescriptionTable
+                                                            prescription={prescription}
+                                                            onPrescriptionChange={updatePrescription}
+                                                            onPowerChange={changePower}
+                                                            showAxisNotice={false}
+                                                        />
+                                                        <PupilDistanceFields
+                                                            totalPdMode={totalPdMode}
+                                                            pdRight={pdRight}
+                                                            pdLeft={pdLeft}
+                                                            pdTotal={pdTotal}
+                                                            totalPd={totalPD}
+                                                            inputClass={inputClass}
+                                                            onTotalPdModeChange={setTotalPdMode}
+                                                            onPdRightChange={setPdRight}
+                                                            onPdLeftChange={setPdLeft}
+                                                            onPdTotalChange={setPdTotal}
+                                                        />
                                                     </div>
                                                 )}
                                             </div>
@@ -693,7 +882,7 @@ export default function LensOrderForm() {
                                                 <input
                                                     type="number"
                                                     min="1"
-                                                    step="0.5"
+                                                    step="1"
                                                     value={item.value}
                                                     placeholder={item.placeholder}
                                                     onChange={(event) =>
@@ -743,6 +932,7 @@ export default function LensOrderForm() {
                                         <textarea
                                             rows={4}
                                             value={notes}
+                                            maxLength={500}
                                             onChange={(event) => setNotes(event.target.value)}
                                             placeholder="Tambahkan catatan mengenai frame atau resep..."
                                             className={inputClass}
@@ -817,8 +1007,33 @@ export default function LensOrderForm() {
                                                 </p>
                                             </>
                                         ) : (
-                                            <div className="rounded-lg bg-gray-50 p-4 text-sm">
-                                                Berkas resep: {file?.name}
+                                            <div className="space-y-4">
+                                                <div className="rounded-lg bg-gray-50 p-4 text-sm">
+                                                    Berkas resep: {file?.name}
+                                                </div>
+                                                <div className="overflow-x-auto">
+                                                    <table className="w-full text-center text-sm">
+                                                        <thead className="bg-gray-50 text-xs text-gray-500">
+                                                            <tr>
+                                                                <th className="p-3">MATA</th>
+                                                                {fields.map((field) => (
+                                                                    <th key={field} className="p-3 uppercase">{field}</th>
+                                                                ))}
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {(["od", "os"] as Eye[]).map((eye) => (
+                                                                <tr key={eye} className="border-b">
+                                                                    <td className="p-3 font-bold">{eye.toUpperCase()}</td>
+                                                                    {fields.map((field) => (
+                                                                        <td key={field} className="p-3">{prescription[eye][field] || "—"}</td>
+                                                                    ))}
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                                <p className="text-sm">Total PD: <strong>{totalPD} mm</strong></p>
                                             </div>
                                         )}
 
@@ -890,7 +1105,7 @@ export default function LensOrderForm() {
                             {error && (
                                 <div
                                     role="alert"
-                                    className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                                    className="whitespace-pre-line rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
                                 >
                                     {error}
                                 </div>
@@ -907,6 +1122,7 @@ export default function LensOrderForm() {
                                         type="button"
                                         onClick={() => goToStep(step - 1)}
                                         className={secondaryButton}
+                                        disabled={isSubmitting || isOcrLoading}
                                     >
                                         ← {step === 2 ? "Kembali ke Isi Resep" : "Kembali"}
                                     </button>
@@ -915,9 +1131,14 @@ export default function LensOrderForm() {
                                 <button
                                     type="button"
                                     onClick={step === 3 ? finishOrder : nextStep}
-                                    className={primaryButton}
+                                    className={`${primaryButton} disabled:cursor-not-allowed disabled:opacity-60`}
+                                    disabled={isSubmitting || isOcrLoading}
                                 >
-                                    {step === 1
+                                    {isOcrLoading
+                                        ? "Membaca Foto Resep..."
+                                        : isSubmitting
+                                            ? "Membuat Pesanan..."
+                                            : step === 1
                                         ? "Lanjut ke Ukuran Frame"
                                         : step === 2
                                             ? "Lanjut ke Ringkasan & Pembayaran"
