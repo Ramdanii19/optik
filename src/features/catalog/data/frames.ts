@@ -9,6 +9,8 @@ export interface Frame {
   size: string;
   price: number;
   image: string;
+  style?: string;
+  inStock?: boolean;
   weight?: string;
   shape?: string;
   color?: string;
