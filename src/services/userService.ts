@@ -8,6 +8,10 @@ export interface AuthUser {
   role: UserRole;
 }
 
+export interface AuthProfile extends AuthUser {
+  createdAt: string | null;
+}
+
 interface AuthSession {
   token: string;
   user: AuthUser;
@@ -274,6 +278,99 @@ export async function loginUser({
 }: LoginPayload): Promise<AuthUser> {
   const session = await requestAuth("login", { email, password });
   return session.user;
+}
+
+export async function fetchAuthProfile(
+  signal?: AbortSignal
+): Promise<AuthProfile> {
+  const token = getAuthToken();
+  if (!token) {
+    throw new AuthApiError("Sesi login tidak ditemukan. Silakan masuk kembali.", 401);
+  }
+
+  const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+  if (!apiBaseUrl) {
+    throw new Error("Konfigurasi NEXT_PUBLIC_API_URL belum diatur.");
+  }
+
+  let profileUrl: string;
+  try {
+    const baseUrl = new URL(apiBaseUrl);
+    if (baseUrl.protocol !== "https:" && baseUrl.protocol !== "http:") {
+      throw new Error("Invalid API protocol");
+    }
+    profileUrl = `${apiBaseUrl}/api/auth/me`;
+  } catch {
+    throw new Error("Konfigurasi NEXT_PUBLIC_API_URL tidak valid.");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(profileUrl, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal,
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error(
+        "Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi."
+      );
+    }
+    throw error;
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    if (response.status === 401) {
+      throw new AuthApiError("Sesi login telah berakhir. Silakan masuk kembali.", 401);
+    }
+    if (!response.ok) throw getAuthError(response, null);
+    throw new Error("Respons profil dari server tidak valid.");
+  }
+
+  if (response.status === 401) {
+    const body = asRecord(payload);
+    const error = asRecord(body?.error);
+    throw new AuthApiError(
+      typeof error?.message === "string"
+        ? error.message
+        : "Sesi login telah berakhir. Silakan masuk kembali.",
+      401
+    );
+  }
+  if (!response.ok) throw getAuthError(response, payload);
+
+  const body = asRecord(payload);
+  const profile = asRecord(body?.user);
+  const role = profile?.role;
+  if (
+    !profile ||
+    typeof profile.id !== "string" ||
+    typeof profile.email !== "string" ||
+    (profile.name !== null && typeof profile.name !== "string") ||
+    (role !== "ADMIN" && role !== "CUSTOMER") ||
+    (profile.createdAt !== undefined &&
+      profile.createdAt !== null &&
+      typeof profile.createdAt !== "string")
+  ) {
+    throw new Error("Format profil dari server tidak sesuai.");
+  }
+
+  return {
+    id: profile.id,
+    name:
+      typeof profile.name === "string"
+        ? profile.name
+        : profile.email.split("@")[0],
+    email: profile.email,
+    role: role === "ADMIN" ? "admin" : "customer",
+    createdAt:
+      typeof profile.createdAt === "string" ? profile.createdAt : null,
+  };
 }
 
 export async function registerUser({
