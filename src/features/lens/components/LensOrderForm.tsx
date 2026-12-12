@@ -373,7 +373,24 @@ export default function LensOrderForm() {
                         </div>
 
                         <div className="mt-6 flex flex-wrap justify-center gap-3">
-                            <Link href="/lensa" className={primaryButton}>
+                            {createdOrder?.code && (
+                                <Link
+                                    href={`/pesanan/${createdOrder.code}`}
+                                    className={primaryButton}
+                                >
+                                    Lihat Pesanan & Bayar
+                                </Link>
+                            )}
+                            <Link
+                                href="/pesanan"
+                                className="inline-flex items-center justify-center rounded-lg border border-[#0F4C4A] px-6 py-3 text-sm font-semibold text-[#0F4C4A] transition hover:bg-[#ECF1F0]"
+                            >
+                                Riwayat Pesanan
+                            </Link>
+                            <Link
+                                href="/lensa"
+                                className="inline-flex items-center justify-center rounded-lg border border-gray-200 px-6 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+                            >
                                 Kembali ke Lensa
                             </Link>
                         </div>

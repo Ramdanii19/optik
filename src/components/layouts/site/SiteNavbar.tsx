@@ -29,6 +29,11 @@ const navigation = [
     hasIcon: true,
     match: (p: string) => p.startsWith("/face-match"),
   },
+  {
+    label: "Pesanan Saya",
+    href: "/pesanan",
+    match: (p: string) => p.startsWith("/pesanan"),
+  },
 ];
 
 function FaceMatchIcon() {
@@ -166,6 +171,14 @@ export default function SiteNavbar() {
                     >
                       Profil Saya
                     </Link>
+                    <Link
+                      className="block rounded-xl px-3 py-2 text-sm hover:bg-white/10"
+                      href="/pesanan"
+                      onClick={() => setIsProfileOpen(false)}
+                      role="menuitem"
+                    >
+                      Riwayat Pesanan
+                    </Link>
                     <button
                       className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/80 hover:bg-white/10 hover:text-white"
                       onClick={handleLogout}
@@ -275,6 +288,14 @@ export default function SiteNavbar() {
                       role="menuitem"
                     >
                       Profil Saya
+                    </Link>
+                    <Link
+                      className="block rounded-lg px-3 py-2 text-sm hover:bg-white/10"
+                      href="/pesanan"
+                      onClick={() => setIsMenuOpen(false)}
+                      role="menuitem"
+                    >
+                      Riwayat Pesanan
                     </Link>
                     <button
                       className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-white/80 hover:bg-white/10 hover:text-white"

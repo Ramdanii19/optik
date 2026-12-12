@@ -251,13 +251,21 @@ export default function ProfilePageContent() {
                   Jelajahi koleksi Optik ABC dan temukan kacamata yang cocok
                   untuk Anda.
                 </p>
-                <Link
-                  className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary-dark px-4 text-sm font-semibold text-white transition-colors hover:bg-main"
-                  href="/katalog"
-                >
-                  Jelajahi katalog
-                  <ArrowRight aria-hidden="true" className="size-4" />
-                </Link>
+                <div className="mt-5 grid gap-2.5">
+                  <Link
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary-dark px-4 text-sm font-semibold text-white transition-colors hover:bg-main"
+                    href="/pesanan"
+                  >
+                    Lihat Riwayat Pesanan
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </Link>
+                  <Link
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-light bg-page px-4 text-sm font-semibold text-ink transition-colors hover:border-main hover:text-main"
+                    href="/katalog"
+                  >
+                    Jelajahi katalog
+                  </Link>
+                </div>
               </section>
 
               <section className="rounded-3xl border border-border-light bg-white p-6 shadow-sm sm:p-7">
