@@ -1,200 +1,427 @@
-
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowRight,
-  Download,
-  Glasses,
-  Eye,
-  Package,
-  MapPin,
+  CircleAlert,
   CreditCard,
-  Clock,
+  Download,
+  Eye,
+  Glasses,
+  LoaderCircle,
+  Package,
+  QrCode,
+  RefreshCw,
   ShieldCheck,
+  XCircle,
 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  cancelOrder,
+  fetchOrderDetail,
+  fetchOrderPayment,
+  ORDER_STATUS_META,
+  OrderApiError,
+  payOrder,
+  type OrderPaymentInfo,
+  type OrderRecord,
+  type OrderStatus,
+} from "@/features/orders/services/orderService";
+import { getCurrentUser, logoutUser } from "@/services/userService";
 
 const cardClass =
-  "rounded-2xl border border-[#E4DFD5] bg-white p-6 shadow-sm";
+  "rounded-2xl border border-border-light bg-white p-6 shadow-sm";
 
-const order = {
-  lens: "Anti-Radiasi Blue Light",
-  price: 180000,
-  shipping: 20000,
-  width: 52,
-  bridge: 18,
-  height: 38,
-  frameType: "Full Rim",
-  diameter: 70,
-  pd: 62,
-};
+const rupiah = new Intl.NumberFormat("id-ID", {
+  style: "currency",
+  currency: "IDR",
+  maximumFractionDigits: 0,
+});
 
-const prescription = [
-  {
-    eye: "OD (Kanan)",
-    sph: "-1.00",
-    cyl: "-0.50",
-    axis: "175°",
-    add: "—",
-  },
-  {
-    eye: "OS (Kiri)",
-    sph: "-0.75",
-    cyl: "-0.75",
-    axis: "180°",
-    add: "—",
-  },
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function formatPower(value: number | null, isAxis = false) {
+  if (value === null) return "—";
+  if (isAxis) return `${value}°`;
+  if (value === 0) return "0.00";
+  return `${value > 0 ? "+" : ""}${value.toFixed(2)}`;
+}
+
+function formatFrameType(value: OrderRecord["frameSize"]["type"]) {
+  switch (value) {
+    case "full_rim":
+      return "Full Rim";
+    case "semi_rimless":
+      return "Semi-Rimless";
+    case "rimless":
+      return "Rimless";
+    default:
+      return "—";
+  }
+}
+
+const TIMELINE_STEPS: OrderStatus[] = [
+  "PENDING_PAYMENT",
+  "PRESCRIPTION_REVIEW",
+  "PROCESSING",
+  "SHIPPED",
+  "COMPLETED",
 ];
 
-function rupiah(value: number) {
-  return "Rp " + value.toLocaleString("id-ID");
+function getStepIndex(status: OrderStatus): number {
+  return TIMELINE_STEPS.indexOf(status);
 }
 
 export default function OrderDetailContent() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const orderParam = params.id;
 
-  const orderId = params.id;
+  const [order, setOrder] = useState<OrderRecord | null>(null);
+  const [paymentInfo, setPaymentInfo] = useState<OrderPaymentInfo | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const total = order.price + order.shipping;
+  const [isPaying, setIsPaying] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+
+  const reloadDetail = useCallback(() => {
+    setIsLoading(true);
+    setLoadError("");
+    setReloadKey((key) => key + 1);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const currentUser = getCurrentUser();
+
+    if (!currentUser) {
+      router.replace("/login");
+      return () => controller.abort();
+    }
+
+    async function loadDetail() {
+      try {
+        const detail = await fetchOrderDetail(orderParam, controller.signal);
+        setOrder(detail);
+        setLoadError("");
+
+        if (detail.status === "PENDING_PAYMENT") {
+          const payment = await fetchOrderPayment(
+            detail.code,
+            controller.signal
+          ).catch(() => null);
+          if (!controller.signal.aborted) {
+            setPaymentInfo(payment);
+          }
+        } else {
+          setPaymentInfo(null);
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return;
+
+        if (error instanceof OrderApiError && error.status === 401) {
+          logoutUser();
+          toast.error("Sesi berakhir", {
+            description: "Silakan masuk kembali untuk melihat detail pesanan.",
+          });
+          router.replace("/login");
+          return;
+        }
+
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : "Detail pesanan tidak dapat dimuat. Coba lagi."
+        );
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    }
+
+    void loadDetail();
+    return () => controller.abort();
+  }, [orderParam, reloadKey, router]);
+
+  async function handlePay() {
+    if (!order) return;
+    setIsPaying(true);
+    try {
+      const updated = await payOrder(order.code);
+      setOrder(updated);
+      setPaymentInfo(null);
+      toast.success("Pembayaran simulasi berhasil", {
+        description: `Status pesanan sekarang: ${ORDER_STATUS_META[updated.status].label}.`,
+      });
+    } catch (error) {
+      if (error instanceof OrderApiError && error.status === 401) {
+        logoutUser();
+        router.replace("/login");
+        return;
+      }
+      toast.error(
+        error instanceof Error ? error.message : "Pembayaran gagal diproses."
+      );
+    } finally {
+      setIsPaying(false);
+    }
+  }
+
+  async function handleCancel() {
+    if (!order) return;
+    setIsCancelling(true);
+    try {
+      const updated = await cancelOrder(order.code);
+      setOrder(updated);
+      setPaymentInfo(null);
+      setConfirmCancel(false);
+      toast.success(`Pesanan ${updated.code} berhasil dibatalkan.`);
+    } catch (error) {
+      if (error instanceof OrderApiError && error.status === 401) {
+        logoutUser();
+        router.replace("/login");
+        return;
+      }
+      toast.error(
+        error instanceof Error ? error.message : "Gagal membatalkan pesanan."
+      );
+    } finally {
+      setIsCancelling(false);
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-page px-4 pb-16 pt-28 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1240px] space-y-6">
+          <div className="h-36 animate-pulse rounded-2xl border border-border-light bg-white" />
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="h-96 animate-pulse rounded-2xl border border-border-light bg-white lg:col-span-8" />
+            <div className="h-96 animate-pulse rounded-2xl border border-border-light bg-white lg:col-span-4" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError || !order) {
+    return (
+      <div className="min-h-screen bg-page px-4 pb-16 pt-28 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-xl rounded-3xl border border-border-light bg-white p-8 text-center shadow-sm">
+          <CircleAlert
+            aria-hidden="true"
+            className="mx-auto size-10 text-amber-600"
+          />
+          <h1 className="mt-3 font-serif text-2xl font-bold text-ink">
+            Pesanan Tidak Dapat Dimuat
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {loadError || "Pesanan tidak ditemukan."}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-border-light px-4 text-xs font-semibold text-ink hover:bg-page"
+              href="/pesanan"
+            >
+              <ArrowLeft aria-hidden="true" className="size-4" />
+              Riwayat Pesanan
+            </Link>
+            <button
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-main px-4 text-xs font-semibold text-white hover:bg-primary-hover"
+              onClick={reloadDetail}
+              type="button"
+            >
+              <RefreshCw aria-hidden="true" className="size-4" />
+              Coba Lagi
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const statusMeta = ORDER_STATUS_META[order.status];
+  const canPay = order.status === "PENDING_PAYMENT";
+  const canCancel =
+    order.status === "PENDING_PAYMENT" ||
+    order.status === "PRESCRIPTION_REVIEW";
+  const currentStepIndex = getStepIndex(order.status);
+
+  const prescriptionRows = [
+    { eye: "OD (Kanan)", data: order.prescription.od },
+    { eye: "OS (Kiri)", data: order.prescription.os },
+  ];
 
   return (
-    <main className="min-h-screen bg-[#F8F9FA] text-[#1C2524]">
-      <div className="mx-auto max-w-[1240px] px-4 py-10 sm:px-6 lg:px-8">
-
-        {/* BREADCRUMB */}
+    <div className="min-h-screen bg-page pb-16 pt-24 text-ink">
+      <div className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
-          <nav className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
-            <Link href="/">Beranda</Link>
+          <nav className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <Link className="hover:text-main" href="/">
+              Beranda
+            </Link>
             <span>/</span>
-            <Link href="/lensa">Lensa</Link>
+            <Link className="hover:text-main" href="/pesanan">
+              Riwayat Pesanan
+            </Link>
             <span>/</span>
-            <span className="font-semibold text-[#0F4C4A]">
-              Detail Pesanan
-            </span>
+            <span className="font-semibold text-main">{order.code}</span>
           </nav>
 
           <Link
-            href="/lensa/pesan"
-            className="flex items-center gap-2 text-sm font-semibold text-[#0F4C4A]"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-main hover:text-accent-amber"
+            href="/pesanan"
           >
-            <ArrowLeft size={16} />
-            Kembali ke Pemesanan
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            Kembali ke Riwayat Pesanan
           </Link>
         </div>
 
-        {/* HEADER PESANAN */}
         <section className={`${cardClass} mb-7`}>
           <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-
             <div>
-              <div className="mb-3 flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-                  <Clock size={13} />
-                  Draf Siap Dipesan
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`size-2 rounded-full ${statusMeta.dotClass}`}
+                  />
+                  {statusMeta.label}
                 </span>
 
-                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-600">
-                  Data Simulasi
+                <span className="rounded-full bg-page px-3 py-1 text-xs font-medium text-muted-foreground">
+                  {order.type === "FRAME_LENS" ? "Frame + Lensa" : "Lensa Saja"}
                 </span>
               </div>
 
-              <h1 className="font-serif text-3xl font-bold text-[#0F4C4A]">
+              <h1 className="font-serif text-3xl font-bold text-main">
                 Detail Pesanan
               </h1>
 
-              <p className="mt-2 font-mono text-lg font-semibold">
-                #{orderId}
+              <p className="mt-2 font-mono text-lg font-semibold text-ink">
+                #{order.code}
               </p>
 
-              <p className="mt-2 text-sm text-amber-700">
-                Menunggu Pembayaran
+              <p className="mt-1 text-xs text-muted-foreground">
+                Dibuat pada {formatDateTime(order.createdAt)}
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {statusMeta.description}
               </p>
             </div>
 
             <button
-              type="button"
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-light px-5 py-3 text-sm font-semibold hover:bg-page print:hidden"
               onClick={() => window.print()}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E4DFD5] px-5 py-3 text-sm font-semibold hover:bg-gray-50 print:hidden"
+              type="button"
             >
-              <Download size={17} />
+              <Download aria-hidden="true" size={17} />
               Cetak / Simpan PDF
             </button>
-
           </div>
         </section>
 
         <div className="grid items-start gap-6 lg:grid-cols-12">
-
-          {/* KOLOM KIRI */}
           <div className="space-y-6 lg:col-span-8">
-
-            {/* PRODUK */}
             <section className={cardClass}>
-              <div className="mb-5 flex items-center gap-3 border-b border-gray-100 pb-4">
-                <Package size={21} className="text-[#0F4C4A]" />
-
-                <h2 className="font-serif text-xl font-bold">
-                  Produk Pesanan
-                </h2>
+              <div className="mb-5 flex items-center gap-3 border-b border-border-light pb-4">
+                <Package aria-hidden="true" className="text-main" size={21} />
+                <h2 className="font-serif text-xl font-bold">Produk Pesanan</h2>
               </div>
 
-              <div className="flex flex-wrap items-center gap-5">
-                <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-xl bg-[#ECF1F0]">
-                  <Glasses
-                    size={64}
-                    strokeWidth={1.2}
-                    className="text-[#0F4C4A]"
-                  />
+              <div className="space-y-4">
+                {order.frame && (
+                  <div className="flex flex-wrap items-center gap-5 border-b border-border-light pb-4">
+                    <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-tint">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        alt={order.frame.name}
+                        className="size-full object-contain p-1.5 mix-blend-multiply"
+                        src={order.frame.image}
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Frame
+                      </span>
+                      <h3 className="mt-1 font-serif text-xl font-bold text-main">
+                        {order.frame.name}
+                      </h3>
+                      <p className="mt-1 font-mono text-xs text-muted-foreground">
+                        Ukuran: {order.frame.size}
+                      </p>
+                    </div>
+                    <strong className="text-base text-main">
+                      {rupiah.format(order.price.frame)}
+                    </strong>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-5">
+                  <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-surface-tint">
+                    <Glasses
+                      aria-hidden="true"
+                      className="text-main"
+                      size={48}
+                      strokeWidth={1.3}
+                    />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      {order.type === "FRAME_LENS"
+                        ? "Lensa Terpasang"
+                        : "Lensa Saja"}
+                    </span>
+                    <h3 className="mt-1 font-serif text-xl font-bold text-main">
+                      {order.lens.name}
+                    </h3>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      1 pasang lensa sesuai resep
+                    </p>
+                  </div>
+
+                  <strong className="text-base text-main">
+                    {order.price.lens === 0
+                      ? "Termasuk"
+                      : rupiah.format(order.price.lens)}
+                  </strong>
                 </div>
-
-                <div className="flex-1">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    Lensa Saja
-                  </span>
-
-                  <h3 className="mt-2 font-serif text-xl font-bold text-[#0F4C4A]">
-                    {order.lens}
-                  </h3>
-
-                  <p className="mt-2 text-sm text-gray-500">
-                    Uncut Finished Lens
-                  </p>
-
-                  <p className="mt-1 text-xs text-gray-500">
-                    1 pasang lensa
-                  </p>
-                </div>
-
-                <strong className="text-lg text-[#0F4C4A]">
-                  {rupiah(order.price)}
-                </strong>
               </div>
             </section>
 
-            {/* RESEP MATA */}
             <section className={cardClass}>
-              <div className="mb-5 flex items-center justify-between gap-3 border-b border-gray-100 pb-4">
+              <div className="mb-5 flex items-center justify-between gap-3 border-b border-border-light pb-4">
                 <div className="flex items-center gap-3">
-                  <Eye size={21} className="text-[#0F4C4A]" />
-
+                  <Eye aria-hidden="true" className="text-main" size={21} />
                   <h2 className="font-serif text-xl font-bold">
                     Parameter Resep Mata
                   </h2>
                 </div>
-
-                <Link
-                  href="/lensa/pesan"
-                  className="text-xs font-semibold text-[#0F4C4A] underline print:hidden"
-                >
-                  Isi Resep
-                </Link>
+                <span className="rounded-full bg-surface-tint px-3 py-1 text-xs font-semibold text-main">
+                  Sumber: {order.prescriptionSource === "OCR" ? "Scan Resep (OCR)" : "Input Manual"}
+                </span>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[440px] text-center text-sm">
-                  <thead className="bg-[#F4F6F6] text-xs text-gray-500">
+                  <thead className="bg-page text-xs text-muted-foreground">
                     <tr>
                       <th className="p-4 text-left">MATA</th>
                       <th className="p-4">SPH</th>
@@ -205,174 +432,236 @@ export default function OrderDetailContent() {
                   </thead>
 
                   <tbody>
-                    {prescription.map((item) => (
+                    {prescriptionRows.map((item) => (
                       <tr
+                        className="border-b border-border-light"
                         key={item.eye}
-                        className="border-b border-gray-100"
                       >
-                        <td className="p-4 text-left font-semibold text-[#0F4C4A]">
+                        <td className="p-4 text-left font-semibold text-main">
                           {item.eye}
                         </td>
-
-                        <td className="p-4 font-mono">{item.sph}</td>
-                        <td className="p-4 font-mono">{item.cyl}</td>
-                        <td className="p-4 font-mono">{item.axis}</td>
-                        <td className="p-4 font-mono">{item.add}</td>
+                        <td className="p-4 font-mono">
+                          {formatPower(item.data.sph)}
+                        </td>
+                        <td className="p-4 font-mono">
+                          {formatPower(item.data.cyl)}
+                        </td>
+                        <td className="p-4 font-mono">
+                          {formatPower(item.data.axis, true)}
+                        </td>
+                        <td className="p-4 font-mono">
+                          {formatPower(item.data.add)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
 
-              <div className="mt-5 flex items-center justify-between rounded-xl bg-[#ECF1F0] p-4">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-tint p-4">
                 <span className="text-sm font-semibold">
                   Pupillary Distance (PD)
                 </span>
-
-                <strong className="text-[#0F4C4A]">
-                  {order.pd} mm
-                </strong>
+                <div className="text-right">
+                  <strong className="text-main">{order.pd.total} mm</strong>
+                  {(order.pd.right !== null || order.pd.left !== null) && (
+                    <p className="text-xs text-muted-foreground">
+                      Kanan: {order.pd.right ?? "—"} mm • Kiri:{" "}
+                      {order.pd.left ?? "—"} mm
+                    </p>
+                  )}
+                </div>
               </div>
 
-              <div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                <ShieldCheck
-                  size={20}
-                  className="shrink-0 text-amber-700"
-                />
-
-                <p className="text-xs leading-relaxed text-amber-800">
-                  Resep di atas merupakan contoh tampilan.
-                  Resep pelanggan harus diverifikasi oleh
-                  optisien sebelum lensa diproses.
-                </p>
-              </div>
+              {order.prescriptionWarnings.length > 0 && (
+                <div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                  <ShieldCheck
+                    aria-hidden="true"
+                    className="mt-0.5 shrink-0 text-amber-700"
+                    size={20}
+                  />
+                  <div className="text-xs leading-relaxed text-amber-900">
+                    <p className="font-semibold">
+                      Catatan Validasi Resep ({order.prescriptionWarnings.length})
+                    </p>
+                    <p className="mt-1">
+                      Kode peringatan: {order.prescriptionWarnings.join(", ")}
+                    </p>
+                  </div>
+                </div>
+              )}
             </section>
 
-            {/* UKURAN FRAME */}
             <section className={cardClass}>
-              <div className="mb-5 flex items-center gap-3 border-b border-gray-100 pb-4">
-                <Glasses size={21} className="text-[#0F4C4A]" />
-
+              <div className="mb-5 flex items-center gap-3 border-b border-border-light pb-4">
+                <Glasses aria-hidden="true" className="text-main" size={21} />
                 <h2 className="font-serif text-xl font-bold">
-                  Spesifikasi Frame Tujuan
+                  Spesifikasi Frame & Catatan
                 </h2>
               </div>
 
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                 {[
-                  ["Lebar Lensa (A)", `${order.width} mm`],
-                  ["Jembatan Hidung", `${order.bridge} mm`],
-                  ["Tinggi Frame (B)", `${order.height} mm`],
-                  ["Bentuk Frame", order.frameType],
-                  ["Estimasi Blank", `${order.diameter} mm`],
-                  ["Jenis Pengiriman", "Uncut Lens"],
+                  [
+                    "Lebar Lensa (A)",
+                    order.frameSize.width ? `${order.frameSize.width} mm` : "—",
+                  ],
+                  [
+                    "Jembatan Hidung",
+                    order.frameSize.bridge
+                      ? `${order.frameSize.bridge} mm`
+                      : "—",
+                  ],
+                  [
+                    "Tinggi Frame (B)",
+                    order.frameSize.height
+                      ? `${order.frameSize.height} mm`
+                      : "—",
+                  ],
+                  ["Bentuk Frame", formatFrameType(order.frameSize.type)],
+                  [
+                    "Estimasi Blank",
+                    order.frameSize.lensDiameter
+                      ? `${order.frameSize.lensDiameter} mm`
+                      : "—",
+                  ],
+                  [
+                    "Jenis Pesanan",
+                    order.type === "FRAME_LENS"
+                      ? "Frame + Lensa"
+                      : "Uncut Lens",
+                  ],
                 ].map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="rounded-xl bg-[#F8F9FA] p-4"
-                  >
-                    <p className="text-xs text-gray-500">
-                      {label}
-                    </p>
-
-                    <p className="mt-2 font-semibold text-[#0F4C4A]">
-                      {value}
-                    </p>
+                  <div className="rounded-xl bg-page p-4" key={label}>
+                    <p className="text-xs text-muted-foreground">{label}</p>
+                    <p className="mt-2 font-semibold text-main">{value}</p>
                   </div>
                 ))}
               </div>
-            </section>
 
-            {/* PENGIRIMAN */}
-            <section className={cardClass}>
-              <div className="mb-5 flex items-center gap-3 border-b border-gray-100 pb-4">
-                <MapPin size={21} className="text-[#0F4C4A]" />
-
-                <h2 className="font-serif text-xl font-bold">
-                  Tujuan Pengiriman
-                </h2>
-              </div>
-
-              <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-5">
-                <p className="font-semibold">
-                  Alamat belum ditambahkan
-                </p>
-
-                <p className="mt-2 text-sm text-gray-500">
-                  Alamat penerima akan dilengkapi pada
-                  tahap checkout.
-                </p>
-              </div>
+              {order.notes && (
+                <div className="mt-4 rounded-xl border border-border-light bg-page p-4">
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    Catatan Pelanggan
+                  </p>
+                  <p className="mt-1 whitespace-pre-line text-sm text-ink">
+                    {order.notes}
+                  </p>
+                </div>
+              )}
             </section>
           </div>
 
-          {/* KOLOM KANAN */}
           <aside className="space-y-6 lg:sticky lg:top-24 lg:col-span-4">
-
             <section className={cardClass}>
-              <div className="mb-5 flex items-center gap-3 border-b border-gray-100 pb-4">
-                <CreditCard
-                  size={21}
-                  className="text-[#0F4C4A]"
-                />
-
+              <div className="mb-5 flex items-center gap-3 border-b border-border-light pb-4">
+                <CreditCard aria-hidden="true" className="text-main" size={21} />
                 <h2 className="font-serif text-xl font-bold">
                   Ringkasan Pembayaran
                 </h2>
               </div>
 
-              <div className="space-y-4 text-sm">
+              <div className="space-y-3.5 text-sm">
+                {order.price.frame > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <span>Harga Frame</span>
+                    <strong>{rupiah.format(order.price.frame)}</strong>
+                  </div>
+                )}
                 <div className="flex justify-between gap-3">
                   <span>Harga Lensa</span>
-                  <strong>{rupiah(order.price)}</strong>
+                  <strong>{rupiah.format(order.price.lens)}</strong>
                 </div>
-
-                <div className="flex justify-between">
-                  <span>Kalibrasi Lab</span>
-                  <span className="text-emerald-700">
-                    Gratis
-                  </span>
-                </div>
-
-                <div className="flex justify-between">
-                  <span>Packing Lensa</span>
-                  <span className="text-emerald-700">
-                    Gratis
-                  </span>
-                </div>
-
-                <div className="flex justify-between">
-                  <span>Estimasi Ongkir</span>
-                  <strong>{rupiah(order.shipping)}</strong>
+                <div className="flex justify-between gap-3">
+                  <span>Ongkos Kirim</span>
+                  <strong>{rupiah.format(order.price.shipping)}</strong>
                 </div>
               </div>
 
-              <div className="mt-6 rounded-xl bg-[#ECF1F0] p-5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  Estimasi Total
+              <div className="mt-6 rounded-xl bg-surface-tint p-5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Total Tagihan
                 </p>
-
-                <p className="mt-2 font-serif text-3xl font-bold text-[#0F4C4A]">
-                  {rupiah(total)}
+                <p className="mt-2 font-serif text-3xl font-bold text-main">
+                  {rupiah.format(order.price.total)}
                 </p>
-
-                <p className="mt-2 text-xs text-gray-500">
-                  Harga contoh, bukan tagihan aktual.
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {order.paidAt
+                    ? `Lunas pada ${formatDateTime(order.paidAt)}`
+                    : order.status === "CANCELLED"
+                      ? "Pesanan dibatalkan"
+                      : "Menunggu pembayaran QRIS simulasi"}
                 </p>
               </div>
 
-              <button
-                type="button"
-                disabled
-                className="mt-5 flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-[#0F4C4A] px-5 py-4 text-sm font-bold text-white opacity-60 print:hidden"
-              >
-                Lanjut ke Pembayaran
-                <ArrowRight size={17} />
-              </button>
+              {canPay && (
+                <div className="mt-5 space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 print:hidden">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
+                    <QrCode aria-hidden="true" className="size-4" />
+                    Pembayaran QRIS (Simulasi)
+                  </div>
+                  {paymentInfo && (
+                    <p className="break-all rounded-lg bg-white px-2.5 py-2 font-mono text-[11px] text-ink">
+                      {paymentInfo.qrString}
+                    </p>
+                  )}
+                  <button
+                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-main px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
+                    disabled={isPaying}
+                    onClick={() => void handlePay()}
+                    type="button"
+                  >
+                    {isPaying && (
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-4 animate-spin"
+                      />
+                    )}
+                    {isPaying
+                      ? "Memproses Pembayaran..."
+                      : "Sudah Bayar (Simulasi QRIS)"}
+                  </button>
+                </div>
+              )}
 
-              <p className="mt-3 text-center text-xs text-gray-500">
-                Checkout belum terhubung.
-              </p>
+              {canCancel && (
+                <div className="mt-4 print:hidden">
+                  {confirmCancel ? (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs">
+                      <p className="font-semibold text-rose-900">
+                        Yakin ingin membatalkan pesanan ini?
+                      </p>
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          className="cursor-pointer rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                          disabled={isCancelling}
+                          onClick={() => void handleCancel()}
+                          type="button"
+                        >
+                          {isCancelling ? "Membatalkan..." : "Ya, Batalkan"}
+                        </button>
+                        <button
+                          className="cursor-pointer rounded-lg border border-border-light bg-white px-3 py-1.5 font-semibold text-ink hover:bg-page"
+                          disabled={isCancelling}
+                          onClick={() => setConfirmCancel(false)}
+                          type="button"
+                        >
+                          Kembali
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50"
+                      onClick={() => setConfirmCancel(true)}
+                      type="button"
+                    >
+                      <XCircle aria-hidden="true" className="size-4" />
+                      Batalkan Pesanan
+                    </button>
+                  )}
+                </div>
+              )}
             </section>
 
             <section className={cardClass}>
@@ -380,46 +669,63 @@ export default function OrderDetailContent() {
                 Status Pesanan
               </h3>
 
-              <div className="space-y-6">
-                {[
-                  "Draf Pesanan",
-                  "Verifikasi Resep",
-                  "Pembayaran",
-                  "Proses Laboratorium",
-                  "Pengiriman",
-                  "Pesanan Selesai",
-                ].map((item, index) => (
-                  <div
-                    key={item}
-                    className="flex items-center gap-3"
-                  >
-                    <div
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                        index === 0
-                          ? "bg-[#0F4C4A] text-white"
-                          : "bg-gray-100 text-gray-400"
-                      }`}
-                    >
-                      {index === 0 ? "✓" : index + 1}
-                    </div>
+              {order.status === "CANCELLED" ? (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+                  <p className="font-bold">Dibatalkan</p>
+                  <p className="mt-1 text-xs leading-5 text-rose-800">
+                    {statusMeta.description}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  {TIMELINE_STEPS.map((stepStatus, index) => {
+                    const stepMeta = ORDER_STATUS_META[stepStatus];
+                    const isCurrent = order.status === stepStatus;
+                    const isCompleted = currentStepIndex > index;
+                    const isSkippedReview =
+                      stepStatus === "PRESCRIPTION_REVIEW" &&
+                      currentStepIndex > 1 &&
+                      order.prescriptionSource === "MANUAL";
 
-                    <span
-                      className={`text-sm ${
-                        index === 0
-                          ? "font-semibold text-[#0F4C4A]"
-                          : "text-gray-400"
-                      }`}
-                    >
-                      {item}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                    return (
+                      <div className="flex items-start gap-3" key={stepStatus}>
+                        <div
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                            isCompleted || isCurrent
+                              ? "bg-main text-white"
+                              : "bg-page text-muted-foreground"
+                          }`}
+                        >
+                          {isCompleted ? "✓" : index + 1}
+                        </div>
+
+                        <div>
+                          <p
+                            className={`text-sm ${
+                              isCurrent
+                                ? "font-bold text-main"
+                                : isCompleted
+                                  ? "font-semibold text-ink"
+                                  : "text-muted-foreground"
+                            }`}
+                          >
+                            {stepMeta.label}
+                          </p>
+                          <p className="text-[11px] leading-4 text-muted-foreground">
+                            {isSkippedReview
+                              ? "Dilewati (resep input manual)"
+                              : stepMeta.description}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </section>
-
           </aside>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

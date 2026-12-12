@@ -7,7 +7,7 @@ import CatalogFiltersSidebar from "@/features/catalog/components/CatalogFiltersS
 import CatalogProductResults from "@/features/catalog/components/CatalogProductResults";
 import CatalogSearchToolbar from "@/features/catalog/components/CatalogSearchToolbar";
 import {
-  frames,
+  type Frame,
   MAX_PRICE,
 } from "@/features/catalog/data/frames";
 import {
@@ -15,6 +15,7 @@ import {
   countFrameShapes,
   toggleFilterValue,
 } from "@/features/catalog/utils/filterCounts";
+import { fetchFrames } from "@/features/catalog/services/frameService";
 
 const rupiah = new Intl.NumberFormat("id-ID", {
   style: "currency",
@@ -39,12 +40,58 @@ export default function CatalogPageContent({
   const [selShapes, setSelShapes] = useState<string[]>(initial?.shapes ?? []);
   const [maxPrice, setMaxPrice] = useState(MAX_PRICE);
   const [isFiltersOpen, setIsFiltersOpen] = useState(true);
+  const [frames, setFrames] = useState<Frame[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const stickyHeaderRef = useRef<HTMLDivElement>(null);
   const catalogEndRef = useRef<HTMLDivElement>(null);
 
-  const categoryCounts = useMemo(() => countFramesBy("category"), []);
-  const materialCounts = useMemo(() => countFramesBy("material"), []);
-  const shapeCounts = useMemo(() => countFrameShapes(), []);
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadFrames() {
+      try {
+        const result = await fetchFrames(controller.signal);
+        setFrames(result);
+        setLoadError("");
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : "Katalog tidak dapat dimuat. Coba lagi."
+        );
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    }
+
+    void loadFrames();
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  const categoryCounts = useMemo(
+    () => countFramesBy(frames, "category"),
+    [frames]
+  );
+  const materialCounts = useMemo(
+    () => countFramesBy(frames, "material"),
+    [frames]
+  );
+  const shapeCounts = useMemo(() => countFrameShapes(frames), [frames]);
+  const categories = useMemo(
+    () => Object.keys(categoryCounts).sort((a, b) => a.localeCompare(b)),
+    [categoryCounts]
+  );
+  const materials = useMemo(
+    () => Object.keys(materialCounts).sort((a, b) => a.localeCompare(b)),
+    [materialCounts]
+  );
+  const faceShapes = useMemo(
+    () => Object.keys(shapeCounts).sort((a, b) => a.localeCompare(b)),
+    [shapeCounts]
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -60,7 +107,7 @@ export default function CatalogPageContent({
       if (selShapes.length && !f.faceShapes.some((s) => selShapes.includes(s))) return false;
       return f.price <= maxPrice;
     });
-  }, [search, selCategories, selMaterials, selShapes, maxPrice]);
+  }, [frames, search, selCategories, selMaterials, selShapes, maxPrice]);
 
   useEffect(() => {
     const updateCatalogEnd = () => {
@@ -101,6 +148,12 @@ export default function CatalogPageContent({
     setMaxPrice(MAX_PRICE);
   }
 
+  function retryLoading() {
+    setIsLoading(true);
+    setLoadError("");
+    setReloadKey((key) => key + 1);
+  }
+
   const chips = [
     ...(search.trim()
       ? [
@@ -138,7 +191,7 @@ export default function CatalogPageContent({
   ] satisfies CatalogFilterChip[];
 
   return (
-    <main className="min-h-screen w-full bg-[#f8faf9] pb-16 pt-24">
+    <div className="min-h-screen w-full bg-[#f8faf9] pb-16 pt-24">
       <div className="w-full px-4 sm:px-8 lg:px-12">
         <CatalogBanner />
 
@@ -162,6 +215,9 @@ export default function CatalogPageContent({
           >
             <CatalogFiltersSidebar
               isOpen={isFiltersOpen}
+              categories={categories}
+              materials={materials}
+              faceShapes={faceShapes}
               selectedCategories={selCategories}
               selectedMaterials={selMaterials}
               selectedShapes={selShapes}
@@ -197,10 +253,13 @@ export default function CatalogPageContent({
               hasActiveFilter={hasActiveFilter}
               resultsRef={catalogEndRef}
               onResetAll={resetAll}
+              isLoading={isLoading}
+              error={loadError}
+              onRetry={retryLoading}
             />
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

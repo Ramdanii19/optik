@@ -5,14 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import {
-  Alert,
-  AlertDescription,
-} from "@/components/ui/alert";
-
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import FormField from "@/components/custom-ui/FormField";
+import { toast } from "sonner";
 
 import {
   ArrowRight,
@@ -24,7 +20,7 @@ import {
 
 import GoogleSignInIcon from "./GoogleSignInIcon";
 
-import { loginUser } from "@/services/userService";
+import { AuthApiError, loginUser } from "@/services/userService";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -32,7 +28,9 @@ export default function LoginForm() {
   const [showPassword, setShowPassword] =
     useState(false);
 
-  const [notice, setNotice] = useState("");
+  const [emailError, setEmailError] = useState("");
+
+  const [passwordError, setPasswordError] = useState("");
 
   const [loading, setLoading] =
     useState(false);
@@ -44,19 +42,37 @@ export default function LoginForm() {
 
     if (loading) return;
 
-    setNotice("");
-    setLoading(true);
+    setEmailError("");
+    setPasswordError("");
 
     const formData =
       new FormData(event.currentTarget);
 
     const email = String(
       formData.get("email") || ""
-    );
+    ).trim();
 
     const password = String(
       formData.get("password") || ""
     );
+
+    let hasValidationError = false;
+    if (!email) {
+      setEmailError("Email wajib diisi.");
+      hasValidationError = true;
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setEmailError("Masukkan alamat email yang valid.");
+      hasValidationError = true;
+    }
+
+    if (!password) {
+      setPasswordError("Kata sandi wajib diisi.");
+      hasValidationError = true;
+    }
+
+    if (hasValidationError) return;
+
+    setLoading(true);
 
     try {
       const user = await loginUser({
@@ -70,11 +86,17 @@ export default function LoginForm() {
         router.replace("/");
       }
     } catch (error) {
-      setNotice(
-        error instanceof Error
-          ? error.message
-          : "Terjadi kesalahan saat masuk."
-      );
+      if (error instanceof AuthApiError) {
+        setEmailError(error.fieldErrors.email ?? "");
+        setPasswordError(error.fieldErrors.password ?? "");
+      }
+      toast.error("Gagal masuk", {
+        description:
+          error instanceof Error
+            ? error.message
+            : "Terjadi kesalahan saat masuk.",
+        duration: 6000,
+      });
     } finally {
       setLoading(false);
     }
@@ -99,6 +121,7 @@ export default function LoginForm() {
       <form
         aria-labelledby="login-heading"
         className="space-y-4"
+        noValidate
         onSubmit={handleSubmit}
       >
         <FormField
@@ -112,8 +135,14 @@ export default function LoginForm() {
           label="Email"
           name="email"
           placeholder="contoh: rina.wulandari@gmail.com"
+          autoCapitalize="none"
+          autoCorrect="off"
+          error={emailError}
           required
           type="email"
+          onChange={() => {
+            setEmailError("");
+          }}
         />
 
         <div>
@@ -147,12 +176,16 @@ export default function LoginForm() {
             label="Kata sandi"
             name="password"
             placeholder="Masukkan kata sandi"
+            error={passwordError}
             required
             type={
               showPassword
                 ? "text"
                 : "password"
             }
+            onChange={() => {
+              setPasswordError("");
+            }}
           />
 
           <div className="mt-1.5 text-right">
@@ -213,9 +246,7 @@ export default function LoginForm() {
       <Button
         className="h-11 w-full rounded-xl border-border-light bg-surface text-xs font-medium text-ink hover:bg-surface-subtle"
         onClick={() =>
-          setNotice(
-            "Login dengan Google belum dikonfigurasi."
-          )
+          toast.info("Login dengan Google belum dikonfigurasi.")
         }
         type="button"
         variant="outline"
@@ -225,16 +256,6 @@ export default function LoginForm() {
         Masuk dengan Google
       </Button>
 
-      {notice && (
-        <Alert
-          className="mt-4 border-border bg-muted px-3 py-2 text-center"
-          role="status"
-        >
-          <AlertDescription className="text-xs text-muted-foreground">
-            {notice}
-          </AlertDescription>
-        </Alert>
-      )}
     </div>
   );
 }

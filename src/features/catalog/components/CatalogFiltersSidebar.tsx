@@ -2,9 +2,6 @@ import Link from "next/link";
 import { ScanFace } from "lucide-react";
 import CatalogFilterGroup from "@/features/catalog/components/CatalogFilterGroup";
 import {
-  categories,
-  faceShapes,
-  materials,
   MAX_PRICE,
   MIN_PRICE,
 } from "@/features/catalog/data/frames";
@@ -17,6 +14,9 @@ const rupiah = new Intl.NumberFormat("id-ID", {
 
 interface CatalogFiltersSidebarProps {
   isOpen: boolean;
+  categories: string[];
+  materials: string[];
+  faceShapes: string[];
   selectedCategories: string[];
   selectedMaterials: string[];
   selectedShapes: string[];
@@ -36,6 +36,9 @@ interface CatalogFiltersSidebarProps {
 
 export default function CatalogFiltersSidebar({
   isOpen,
+  categories,
+  materials,
+  faceShapes,
   selectedCategories,
   selectedMaterials,
   selectedShapes,

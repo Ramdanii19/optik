@@ -10,20 +10,20 @@ import {
 } from "lucide-react";
 
 const collectionLinks = [
-  { label: "Kacamata Pria", href: "/#frame" },
-  { label: "Kacamata Wanita", href: "/#frame" },
-  { label: "Titanium Ringan", href: "/#frame" },
-  { label: "Bulat & Retro", href: "/#frame" },
-  { label: "Sunglasses Polarized", href: "/#frame" },
-  { label: "Lensa BlueChromic & UV400", href: "/#lensa" },
+  { label: "Kacamata Pria", href: "/katalog" },
+  { label: "Kacamata Wanita", href: "/katalog" },
+  { label: "Titanium Ringan", href: "/katalog" },
+  { label: "Bulat & Retro", href: "/katalog" },
+  { label: "Sunglasses Polarized", href: "/katalog" },
+  { label: "Lensa BlueChromic & UV400", href: "/lensa" },
 ];
 
 const serviceLinks = [
   { label: "AI Face Match Scan", href: "/face-match", featured: true },
-  { label: "Konsultasi Resep Lab", href: "/#lensa" },
-  { label: "Garansi Adaptasi 30 Hari", href: "/#lensa" },
-  { label: "Cek Status Pesanan", href: "/login" },
-  { label: "Panduan Ukuran & PD", href: "/#lensa" },
+  { label: "Pesan Lensa Saja", href: "/lensa/pesan" },
+  { label: "Paket Frame + Lensa", href: "/lensa/paket" },
+  { label: "Cek Status Pesanan", href: "/pesanan" },
+  { label: "Panduan Ukuran & PD", href: "/lensa" },
 ];
 
 const socialItems = [

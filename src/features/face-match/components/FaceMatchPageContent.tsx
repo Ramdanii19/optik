@@ -61,8 +61,9 @@ export default function FaceMatchPageContent() {
           className="min-h-screen bg-surface-tint px-5 pb-12 pt-28 text-ink sm:px-8 sm:pt-32 lg:px-10"
         >
           <FaceMatchRecommendations
-            fileName={selectedPhoto.file.name}
+            key={selectedPhoto.previewUrl}
             onScanAnother={scanAnotherPhoto}
+            photoFile={selectedPhoto.file}
             photoUrl={selectedPhoto.previewUrl}
           />
         </section>

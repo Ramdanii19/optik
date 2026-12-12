@@ -5,16 +5,46 @@ import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import FormField from "@/components/custom-ui/FormField";
-import { ArrowLeft, ArrowRight, Clock3, Mail } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock3, LoaderCircle, Mail } from "lucide-react";
+import { requestPasswordReset } from "@/services/userService";
 
 export default function ForgotPasswordForm() {
   const [notice, setNotice] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice(
-      "Layanan pemulihan kata sandi belum terhubung. Tautan reset belum dikirim."
-    );
+    if (loading) return;
+
+    setNotice("");
+    setEmailError("");
+
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") || "").trim();
+
+    if (!email) {
+      setEmailError("Email wajib diisi.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setEmailError("Masukkan alamat email yang valid.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const message = await requestPasswordReset(email);
+      setNotice(message);
+    } catch (error) {
+      setEmailError(
+        error instanceof Error
+          ? error.message
+          : "Permintaan reset kata sandi gagal."
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -32,19 +62,24 @@ export default function ForgotPasswordForm() {
           Lupa Kata Sandi
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Masukkan email akun Anda. Kami akan mengirim tautan untuk membuat kata
+          Masukkan email akun Anda. Kami akan memproses tautan untuk membuat kata
           sandi baru.
         </p>
       </header>
 
-      <form className="space-y-4" onSubmit={handleSubmit}>
+      <form className="space-y-4" noValidate onSubmit={handleSubmit}>
         <FormField
           autoComplete="email"
           endAdornment={
             <Mail aria-hidden="true" className="size-4 text-muted-foreground" />
           }
+          error={emailError}
           label="Email"
           name="email"
+          onChange={() => {
+            setEmailError("");
+            setNotice("");
+          }}
           placeholder="contoh: rina.wulandari@gmail.com"
           required
           type="email"
@@ -55,15 +90,25 @@ export default function ForgotPasswordForm() {
           role="note"
         >
           <Clock3 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <p>Tautan berlaku selama 15 menit. Periksa juga folder spam.</p>
+          <p>Tautan berlaku selama 30 menit. Periksa juga folder spam.</p>
         </div>
 
         <Button
           className="h-11 w-full rounded-xl text-sm font-semibold shadow-sm hover:bg-primary-hover"
+          disabled={loading}
           type="submit"
         >
-          Kirim tautan reset
-          <ArrowRight aria-hidden="true" />
+          {loading ? (
+            <>
+              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+              Memproses...
+            </>
+          ) : (
+            <>
+              Kirim tautan reset
+              <ArrowRight aria-hidden="true" />
+            </>
+          )}
         </Button>
       </form>
 
@@ -78,8 +123,8 @@ export default function ForgotPasswordForm() {
       </p>
 
       {notice && (
-        <Alert className="mt-4 border-border bg-muted px-3 py-2 text-center" role="status">
-          <AlertDescription className="text-xs text-muted-foreground">
+        <Alert className="mt-4 border-emerald-200 bg-emerald-50 px-3 py-2 text-center" role="status">
+          <AlertDescription className="text-xs text-emerald-800">
             {notice}
           </AlertDescription>
         </Alert>

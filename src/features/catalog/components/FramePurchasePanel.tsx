@@ -1,7 +1,12 @@
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ShoppingBag, ShoppingCart, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import RatingStars from "@/components/custom-ui/RatingStars";
 import type { Frame } from "@/features/catalog/data/frames";
+import { addToCart } from "@/features/cart/services/cartService";
+import type { ReviewSummary } from "@/features/reviews/services/reviewService";
 
 const rupiah = new Intl.NumberFormat("id-ID", {
   style: "currency",
@@ -9,17 +14,47 @@ const rupiah = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 0,
 });
 
-function RatingStars() {
-  return <span className="text-base leading-none text-amber-400">★★★★★</span>;
+interface FramePurchasePanelProps {
+  frame: Frame;
+  reviewSummary?: ReviewSummary | null;
+  isLoadingReviews?: boolean;
 }
 
-export default function FramePurchasePanel({ frame }: { frame: Frame }) {
+export default function FramePurchasePanel({
+  frame,
+  reviewSummary = null,
+  isLoadingReviews = false,
+}: FramePurchasePanelProps) {
+  const router = useRouter();
   const [notice, setNotice] = useState("");
 
   function showNotice(message: string) {
     setNotice(message);
     setTimeout(() => setNotice(""), 2500);
   }
+
+  function handleBuyNow() {
+    router.push(`/lensa/paket?frame=${encodeURIComponent(frame.id)}`);
+  }
+
+  function handleAddToCart() {
+    const { added } = addToCart(frame);
+    if (added) {
+      toast.success("Ditambahkan ke keranjang", {
+        description: `${frame.name} tersimpan di keranjang.`,
+      });
+      showNotice("Frame ditambahkan ke keranjang.");
+    } else {
+      toast.info("Sudah ada di keranjang", {
+        description: `${frame.name} sudah tersimpan di keranjang Anda.`,
+      });
+      showNotice("Frame sudah ada di keranjang.");
+    }
+  }
+
+  const averageRating = reviewSummary?.average ?? 0;
+  const reviewCount = reviewSummary?.count ?? 0;
+  const inStock = frame.inStock !== false;
 
   return (
     <div className="flex min-w-0 flex-col space-y-6 lg:col-span-5">
@@ -28,11 +63,23 @@ export default function FramePurchasePanel({ frame }: { frame: Frame }) {
       </h1>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <RatingStars />
+        <RatingStars
+          className="text-amber-400"
+          label={
+            reviewSummary?.average !== null &&
+            reviewSummary?.average !== undefined
+              ? `Rating ${reviewSummary.average} dari 5 bintang`
+              : "Belum ada rating"
+          }
+          rating={averageRating}
+        />
         <span className="text-xs font-medium text-gray-700 sm:text-sm">
-          4,8 (24 ulasan pelanggan)
+          {isLoadingReviews
+            ? "Memuat ulasan..."
+            : reviewCount > 0 && reviewSummary?.average !== null
+              ? `${reviewSummary?.average.toFixed(1).replace(".", ",")} (${reviewCount} ulasan pelanggan)`
+              : "Belum ada ulasan"}
         </span>
-        <span className="text-[10px] text-gray-400">Data contoh</span>
       </div>
 
       <div className="space-y-1.5">
@@ -40,10 +87,17 @@ export default function FramePurchasePanel({ frame }: { frame: Frame }) {
           <div className="text-3xl font-extrabold tracking-tight text-gray-900">
             {rupiah.format(frame.price)}
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/60 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-            Stok tersedia
-          </span>
+          {inStock ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/60 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+              Stok tersedia
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+              Stok habis
+            </span>
+          )}
         </div>
         <p className="text-xs text-gray-500">
           Harga frame. Lensa dihitung sesuai resep di langkah berikutnya.
@@ -79,16 +133,18 @@ export default function FramePurchasePanel({ frame }: { frame: Frame }) {
       <div className="space-y-3 pt-2">
         <button
           type="button"
-          onClick={() => showNotice("Langkah isi resep segera hadir.")}
-          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#0F4C4A] px-6 py-3 text-sm font-medium text-white shadow-sm transition-all hover:bg-[#0a3433] active:scale-[0.99]"
+          disabled={!inStock}
+          onClick={handleBuyNow}
+          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#0F4C4A] px-6 py-3 text-sm font-medium text-white shadow-sm transition-all hover:bg-[#0a3433] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ShoppingBag size={18} />
-          Beli Sekarang
+          {inStock ? "Beli Sekarang" : "Stok Habis"}
         </button>
         <button
           type="button"
-          onClick={() => showNotice("Fitur keranjang belum terhubung.")}
-          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-[#0F4C4A] bg-white px-6 py-3 text-sm font-medium text-[#0F4C4A] transition-all hover:bg-gray-50 active:scale-[0.99]"
+          disabled={!inStock}
+          onClick={handleAddToCart}
+          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-[#0F4C4A] bg-white px-6 py-3 text-sm font-medium text-[#0F4C4A] transition-all hover:bg-gray-50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ShoppingCart size={18} />
           Masukkan ke Keranjang

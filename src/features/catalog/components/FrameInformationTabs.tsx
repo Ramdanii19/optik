@@ -1,17 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { Ruler, ThumbsUp } from "lucide-react";
+import { RefreshCw, Ruler } from "lucide-react";
+import RatingStars from "@/components/custom-ui/RatingStars";
 import type { Frame } from "@/features/catalog/data/frames";
 import {
   frameDetailTabs,
   frameLensTypes,
   frameOrderSteps,
   prescriptionTerms,
-  sampleFrameReviews,
-  sampleRatingBars,
   type FrameDetailTab,
 } from "@/features/catalog/data/frameDetail";
+import ReviewForm from "@/features/reviews/components/ReviewForm";
+import type {
+  ApiReview,
+  ReviewSummary,
+} from "@/features/reviews/services/reviewService";
 
 interface SpecificationRow {
   label: string;
@@ -88,71 +92,155 @@ function SpecificationsTab({ frame }: { frame: Frame }) {
   );
 }
 
-function ReviewsTab() {
+interface ReviewsTabProps {
+  frame: Frame;
+  reviews: ApiReview[];
+  summary: ReviewSummary | null;
+  isLoading: boolean;
+  error: string;
+  onRetry: () => void;
+  onReviewCreated: () => void;
+}
+
+function ReviewsTab({
+  frame,
+  reviews,
+  summary,
+  isLoading,
+  error,
+  onRetry,
+  onReviewCreated,
+}: ReviewsTabProps) {
+  const distribution = summary?.distribution ?? [5, 4, 3, 2, 1].map((star) => ({
+    star,
+    percent: 0,
+  }));
+
   return (
     <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12">
       <div className="flex flex-col gap-6 lg:col-span-8">
         <div className="border-b border-gray-100 pb-2">
           <h3 className="text-base font-bold text-gray-900">Ulasan Pelanggan</h3>
-          <span className="text-xs text-gray-400">
-            Contoh tampilan ulasan pelanggan
+          <span className="text-xs text-gray-500">
+            {isLoading
+              ? `Memuat ulasan untuk ${frame.name}...`
+              : `${summary?.count ?? reviews.length} ulasan untuk ${frame.name}`}
           </span>
         </div>
-        {sampleFrameReviews.map((review) => (
-          <div
-            key={review.name}
-            className="flex items-start gap-3.5 border-b border-gray-100 pb-6"
-          >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-800">
-              {review.initials}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-gray-900">
-                  {review.name}
-                </span>
-                <span className="text-[11px] text-gray-400">{review.date}</span>
+
+        <ReviewForm
+          frameId={frame.id}
+          frameName={frame.name}
+          onSuccess={onReviewCreated}
+        />
+
+        {isLoading ? (
+          <div className="space-y-4">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div
+                className="animate-pulse rounded-2xl border border-gray-100 p-4"
+                key={index}
+              >
+                <div className="h-3.5 w-32 rounded bg-gray-200" />
+                <div className="mt-3 h-3 w-full rounded bg-gray-100" />
+                <div className="mt-1.5 h-3 w-3/4 rounded bg-gray-100" />
               </div>
-              <div className="mt-0.5 text-xs text-amber-400">★★★★★</div>
-              <p className="mt-2 text-xs font-medium leading-relaxed text-gray-700">
-                {review.text}
-              </p>
-              <span className="mt-2.5 inline-flex items-center gap-1 text-[11px] text-gray-500">
-                <ThumbsUp size={12} />
-                {review.likes}
-              </span>
-            </div>
+            ))}
           </div>
-        ))}
+        ) : error ? (
+          <div className="rounded-2xl border border-gray-200 bg-white p-6 text-center">
+            <p className="text-xs font-medium text-gray-700">{error}</p>
+            <button
+              className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#0F4C4A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0a3433]"
+              onClick={onRetry}
+              type="button"
+            >
+              <RefreshCw aria-hidden="true" className="size-3.5" />
+              Muat Ulang
+            </button>
+          </div>
+        ) : reviews.length === 0 ? (
+          <div className="rounded-2xl border border-gray-100 bg-gray-50/70 p-6 text-center">
+            <p className="text-sm font-semibold text-gray-900">
+              Belum ada ulasan untuk frame ini
+            </p>
+            <p className="mt-1 text-xs text-gray-500">
+              Bagikan pengalaman Anda memakai {frame.name}.
+            </p>
+          </div>
+        ) : (
+          reviews.map((review) => (
+            <div
+              key={review.id}
+              className="flex items-start gap-3.5 border-b border-gray-100 pb-6"
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-800">
+                {review.initials}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-gray-900">
+                    {review.name}
+                    {review.city ? (
+                      <span className="ml-1.5 font-normal text-gray-400">
+                        • {review.city}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="text-[11px] text-gray-400">
+                    {review.createdAt}
+                  </span>
+                </div>
+                <div className="mt-1">
+                  <RatingStars
+                    className="text-amber-400"
+                    rating={review.rating}
+                    sizeClassName="size-3.5"
+                  />
+                </div>
+                <p className="mt-2 text-xs font-medium leading-relaxed text-gray-700">
+                  {review.quote}
+                </p>
+              </div>
+            </div>
+          ))
+        )}
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-6 lg:col-span-4">
         <div className="flex items-end gap-2">
-          <span className="text-4xl font-extrabold text-gray-900">4,8</span>
+          <span className="text-4xl font-extrabold text-gray-900">
+            {summary?.average !== null && summary?.average !== undefined
+              ? summary.average.toFixed(1).replace(".", ",")
+              : "—"}
+          </span>
           <span className="pb-1 text-xs text-gray-500">
-            / 5.0 dari 24 ulasan
+            / 5.0 dari {summary?.count ?? 0} ulasan
           </span>
         </div>
+        <div className="mt-2">
+          <RatingStars
+            className="text-amber-400"
+            rating={summary?.average ?? 0}
+          />
+        </div>
         <div className="mt-4 space-y-2">
-          {sampleRatingBars.map((bar) => (
+          {distribution.map((bar) => (
             <div
-              key={bar.label}
+              key={bar.star}
               className="flex items-center gap-2 text-[11px] text-gray-600"
             >
-              <span className="w-14 shrink-0">{bar.label}</span>
+              <span className="w-14 shrink-0">{bar.star} bintang</span>
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
                 <div
                   className="h-full rounded-full bg-amber-400"
-                  style={{ width: `${bar.value}%` }}
+                  style={{ width: `${bar.percent}%` }}
                 />
               </div>
-              <span className="w-8 text-right">{bar.value}%</span>
+              <span className="w-8 text-right">{bar.percent}%</span>
             </div>
           ))}
         </div>
-        <p className="mt-5 text-[11px] text-gray-500">
-          Rating dan ulasan masih menggunakan data contoh.
-        </p>
       </div>
     </div>
   );
@@ -229,7 +317,25 @@ function LensesTab() {
   );
 }
 
-export default function FrameInformationTabs({ frame }: { frame: Frame }) {
+interface FrameInformationTabsProps {
+  frame: Frame;
+  reviews: ApiReview[];
+  reviewSummary: ReviewSummary | null;
+  isLoadingReviews: boolean;
+  reviewsError: string;
+  onRetryReviews: () => void;
+  onReviewCreated: () => void;
+}
+
+export default function FrameInformationTabs({
+  frame,
+  reviews,
+  reviewSummary,
+  isLoadingReviews,
+  reviewsError,
+  onRetryReviews,
+  onReviewCreated,
+}: FrameInformationTabsProps) {
   const [tab, setTab] = useState<FrameDetailTab>("specs");
 
   return (
@@ -246,13 +352,25 @@ export default function FrameInformationTabs({ frame }: { frame: Frame }) {
                 : "border-transparent text-gray-400 hover:text-gray-900"
             }`}
           >
-            {item.label}
+            {item.id === "reviews" && reviewSummary
+              ? `${item.label} (${reviewSummary.count})`
+              : item.label}
           </button>
         ))}
       </div>
       <div className="pt-8">
         {tab === "specs" && <SpecificationsTab frame={frame} />}
-        {tab === "reviews" && <ReviewsTab />}
+        {tab === "reviews" && (
+          <ReviewsTab
+            error={reviewsError}
+            frame={frame}
+            isLoading={isLoadingReviews}
+            onRetry={onRetryReviews}
+            onReviewCreated={onReviewCreated}
+            reviews={reviews}
+            summary={reviewSummary}
+          />
+        )}
         {tab === "lenses" && <LensesTab />}
       </div>
     </div>
