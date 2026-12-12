@@ -15,30 +15,50 @@ import { frames } from "@/features/catalog/data/frames";
 import { lensTypes } from "@/features/lens/data/lenses";
 
 // STATUS PESANAN
+// STATUS PESANAN
 export const STATUS: Record<
   OrderStatus,
   { label: string; color: string }
 > = {
+  "menunggu-pembayaran": {
+    label: "Menunggu Pembayaran",
+    color: "bg-orange-100 text-orange-800",
+  },
+
   "perlu-dicek": {
     label: "Perlu Dicek",
     color: "bg-amber-100 text-amber-800",
   },
+
   revisi: {
     label: "Butuh Revisi",
     color: "bg-red-100 text-red-700",
   },
+
   "sedang-dibuat": {
     label: "Sedang Dibuat",
     color: "bg-sky-100 text-sky-800",
   },
+
   siap: {
     label: "Siap Diambil",
     color:
       "bg-[var(--admin-accent,#c99738)] text-[var(--admin-dark,#072f2e)]",
   },
+
+  dikirim: {
+    label: "Dikirim",
+    color: "bg-indigo-100 text-indigo-800",
+  },
+
   selesai: {
     label: "Selesai",
     color: "bg-slate-100 text-slate-600",
+  },
+
+  dibatalkan: {
+    label: "Dibatalkan",
+    color: "bg-rose-100 text-rose-700",
   },
 };
 

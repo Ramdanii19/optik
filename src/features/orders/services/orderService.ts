@@ -228,7 +228,7 @@ function parseEye(value: unknown): PrescriptionPayload {
   };
 }
 
-function parseOrder(value: unknown): OrderRecord {
+export function parseOrder(value: unknown): OrderRecord {
   const body = asRecord(value);
   const price = asRecord(body?.price);
   const lens = asRecord(body?.lens);

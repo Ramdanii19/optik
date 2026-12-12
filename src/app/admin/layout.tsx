@@ -1,8 +1,6 @@
-
 import { Suspense, type ReactNode } from "react";
 
 import AdminLayout from "@/features/admin/components/layout/AdminLayout";
-import { AdminProvider } from "@/features/admin/context/AdminContext";
 
 export default function Layout({
   children,
@@ -12,18 +10,20 @@ export default function Layout({
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#F4F7F7]">
+        <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#f6f5f0]">
+
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#186764]/20 border-t-[#186764]" />
+
           <p className="text-sm text-slate-500">
             Memuat dashboard admin...
           </p>
+
         </div>
       }
     >
-      <AdminProvider>
-        <AdminLayout>
-          {children}
-        </AdminLayout>
-      </AdminProvider>
+      <AdminLayout>
+        {children}
+      </AdminLayout>
     </Suspense>
   );
 }

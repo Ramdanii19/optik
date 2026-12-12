@@ -3,12 +3,25 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+
 import { useAdmin } from "../context/AdminContext";
 import { ORDER_TYPE, STATUS } from "../data/adminData";
-import type { OrderStatus, OrderType } from "../types/admin";
-import { formatDate, rupiah, waLink } from "../utils/customerUtils";
+
+import type {
+  Order,
+  OrderStatus,
+  OrderType,
+} from "../types/admin";
+
+import {
+  formatDate,
+  rupiah,
+  waLink,
+} from "../utils/customerUtils";
+
 import { exportOrdersExcel } from "../utils/exportOrders";
 import { printSPK } from "../utils/printSPK";
+
 import {
   Badge,
   Field,
@@ -22,6 +35,7 @@ import {
   card,
   input,
 } from "./AdminUI";
+
 import PeriodFilter, {
   inPeriod,
   periodLabel,
@@ -29,26 +43,56 @@ import PeriodFilter, {
 } from "./PeriodFilter";
 
 export default function AdminOrders() {
-  const { orders, customers, setStatus, updateOrder, notify } =
-    useAdmin();
+  const {
+    orders,
+    customers,
+
+    ordersLoading,
+    ordersError,
+    ordersErrorStatus,
+    refreshOrders,
+
+    saving,
+    savingError,
+
+    setStatus,
+    updateOrder,
+    canChangeStatus,
+    notify,
+  } = useAdmin();
 
   const router = useRouter();
   const params = useSearchParams();
 
-  const tab = (params.get("status") ?? "semua") as
-    | "semua"
-    | OrderStatus;
+  // ========================================
+  // FILTER PESANAN
+  // ========================================
+
+  const statusParam = params.get("status");
+
+  const tab: "semua" | OrderStatus =
+    statusParam &&
+    Object.prototype.hasOwnProperty.call(
+      STATUS,
+      statusParam
+    )
+      ? (statusParam as OrderStatus)
+      : "semua";
 
   const [query, setQuery] = useState("");
-  const [type, setType] = useState<"" | OrderType>("");
 
-  const [period, setPeriod] = useState<PeriodValue>({
-    period: "semua",
-    from: "",
-    to: "",
-  });
+  const [type, setType] =
+    useState<"" | OrderType>("");
 
-  const [picked, setPicked] = useState<string[]>([]);
+  const [period, setPeriod] =
+    useState<PeriodValue>({
+      period: "semua",
+      from: "",
+      to: "",
+    });
+
+  const [picked, setPicked] =
+    useState<string[]>([]);
 
   const [edit, setEdit] = useState<{
     id: string;
@@ -56,8 +100,22 @@ export default function AdminOrders() {
     note: string;
   } | null>(null);
 
+  const busy = saving || ordersLoading;
+
+  // ========================================
+  // DATA PELANGGAN
+  // ========================================
+
   const customer = (id: string) =>
-    customers.find((c) => c.id === id)!;
+    customers.find((c) => c.id === id) ?? {
+      id,
+      name: "Pelanggan belum tersedia",
+      phone: "",
+    };
+
+  // ========================================
+  // FILTER DATA
+  // ========================================
 
   const q = query.trim().toLowerCase();
 
@@ -84,23 +142,202 @@ export default function AdminOrders() {
     (o) => o.id === params.get("open")
   );
 
-  const go = (status: string) =>
+  const editOrder = orders.find(
+    (o) => o.id === edit?.id
+  );
+
+  // ========================================
+  // NAVIGASI
+  // ========================================
+
+  const go = (status: string) => {
+    setPicked([]);
+
     router.replace(
       status === "semua"
         ? "/admin/pesanan"
         : `/admin/pesanan?status=${status}`
     );
+  };
+
+  const closeDetail = () => {
+    router.replace(
+      tab === "semua"
+        ? "/admin/pesanan"
+        : `/admin/pesanan?status=${tab}`
+    );
+  };
+
+  const detailHref = (id: string) => {
+    const search = new URLSearchParams();
+
+    if (tab !== "semua") {
+      search.set("status", tab);
+    }
+
+    search.set("open", id);
+
+    return `/admin/pesanan?${search.toString()}`;
+  };
 
   const count = (s: OrderStatus) =>
     dated.filter((o) => o.status === s).length;
 
+  // ========================================
+  // PILIHAN STATUS DARI BACKEND
+  // ========================================
+
+  const getAvailableStatuses = (
+    order: Order
+  ): OrderStatus[] => {
+    if (
+      order.status === "dibatalkan" ||
+      order.status === "selesai"
+    ) {
+      return [order.status];
+    }
+
+    if (order.source !== "backend") {
+      return Object.keys(STATUS) as OrderStatus[];
+    }
+
+    return Array.from(
+      new Set([
+        order.status,
+        ...(order.nextStages ?? []),
+      ])
+    );
+  };
+
+  const availableStatuses = editOrder
+    ? getAvailableStatuses(editOrder)
+    : [];
+
+  const canEditOrder = (order: Order) => {
+    if (
+      order.status === "dibatalkan" ||
+      order.status === "selesai"
+    ) {
+      return false;
+    }
+
+    if (order.source !== "backend") {
+      return true;
+    }
+
+    return (order.nextStages?.length ?? 0) > 0;
+  };
+
+  // ========================================
+  // BUKA MODAL EDIT
+  // ========================================
+
+  const openEdit = (order: Order) => {
+    if (busy) return;
+
+    if (!canEditOrder(order)) {
+      notify(
+        "Pesanan ini tidak memiliki pilihan perubahan status."
+      );
+      return;
+    }
+
+    setEdit({
+      id: order.id,
+      status: order.status,
+      note:
+        order.source === "backend"
+          ? order.revisionNote ?? ""
+          : order.note ?? "",
+    });
+  };
+
+  // ========================================
+  // SIMPAN PERUBAHAN STATUS
+  // ========================================
+
+  const saveEdit = async () => {
+    if (!edit || !editOrder || busy) return;
+
+    if (
+      !canChangeStatus(
+        editOrder,
+        edit.status
+      )
+    ) {
+      notify(
+        "Perubahan status tidak diizinkan backend."
+      );
+      return;
+    }
+
+    if (
+      edit.status === "revisi" &&
+      !edit.note.trim()
+    ) {
+      notify(
+        "Masukkan alasan atau catatan revisi."
+      );
+      return;
+    }
+
+    if (
+      editOrder.source === "backend" &&
+      edit.status === editOrder.status
+    ) {
+      notify("Belum ada perubahan status.");
+      return;
+    }
+
+    const patch: Partial<Order> = {
+      status: edit.status,
+    };
+
+    // Catatan pesanan lokal.
+    if (editOrder.source !== "backend") {
+      patch.note = edit.note.trim();
+    }
+
+    // Catatan revisi untuk backend.
+    if (
+      editOrder.source === "backend" &&
+      edit.status === "revisi"
+    ) {
+      patch.revisionNote =
+        edit.note.trim();
+    }
+
+    const success = await updateOrder(
+      edit.id,
+      patch
+    );
+
+    if (!success) return;
+
+    setEdit(null);
+
+    notify(
+      "Status pesanan berhasil diperbarui."
+    );
+  };
+
+  // ========================================
+  // EKSPOR EXCEL
+  // ========================================
+
   const exportExcel = async () => {
     const status =
-      tab === "semua" ? "" : STATUS[tab].label;
+      tab === "semua"
+        ? ""
+        : STATUS[tab].label;
 
     const title =
-      (status ? `Pesanan ${status}` : "Semua Pesanan") +
-      (type ? ` (${ORDER_TYPE[type]})` : "");
+      (status
+        ? `Pesanan ${status}`
+        : "Semua Pesanan") +
+      (type
+        ? ` (${ORDER_TYPE[type]})`
+        : "");
 
     try {
       await exportOrdersExcel({
@@ -109,6 +346,7 @@ export default function AdminOrders() {
           .replace(/-$/, "")}.xlsx`,
 
         title,
+
         subtitle: periodLabel(period),
 
         headers: [
@@ -138,27 +376,138 @@ export default function AdminOrders() {
         ]),
       });
     } catch {
-      notify("Gagal membuat file Excel. Coba lagi.");
-    }
-  };
-
-  // Hanya pesanan yang sudah di lab
-  // yang boleh ditandai siap secara massal.
-  const markReady = () => {
-    const ids = selected
-      .filter((o) => o.status === "sedang-dibuat")
-      .map((o) => o.id);
-
-    if (!ids.length) {
-      return notify(
-        "Pilih pesanan berstatus Sedang Dibuat."
+      notify(
+        "Gagal membuat file Excel. Coba lagi."
       );
     }
-
-    setStatus(ids, "siap");
-    setPicked([]);
-    notify(`${ids.length} pesanan ditandai siap.`);
   };
+
+  // ========================================
+  // TANDAI SIAP SECARA MASSAL
+  // ========================================
+
+  const markReady = async () => {
+    if (busy) return;
+
+    if (!selected.length) {
+      notify("Pilih pesanan terlebih dahulu.");
+      return;
+    }
+
+    const invalidOrder = selected.find(
+      (o) =>
+        o.status !== "sedang-dibuat" ||
+        !canChangeStatus(o, "siap")
+    );
+
+    if (invalidOrder) {
+      notify(
+        "Pilih hanya pesanan Sedang Dibuat yang dapat ditandai siap."
+      );
+      return;
+    }
+
+    const ids = selected.map(
+      (o) => o.id
+    );
+
+    const success = await setStatus(
+      ids,
+      "siap"
+    );
+
+    if (!success) return;
+
+    setPicked([]);
+
+    notify(
+      `${ids.length} pesanan berhasil ditandai siap.`
+    );
+  };
+
+  // ========================================
+  // PESANAN SUDAH DITERIMA
+  // ========================================
+
+  const markCompleted = async (
+    order: Order
+  ) => {
+    if (busy) return;
+
+    if (
+      !canChangeStatus(order, "selesai")
+    ) {
+      notify(
+        "Pesanan belum dapat ditandai selesai."
+      );
+      return;
+    }
+
+    const success = await setStatus(
+      [order.id],
+      "selesai"
+    );
+
+    if (!success) return;
+
+    notify("Pesanan berhasil diselesaikan.");
+  };
+
+  // ========================================
+  // ERROR PENGAMBILAN DATA
+  // ========================================
+
+  if (ordersError && !ordersLoading) {
+    return (
+      <>
+        <PageHeader
+          title="Pesanan Masuk"
+          desc="Kelola seluruh pesanan pelanggan."
+        />
+
+        <section className={card}>
+          <div className="rounded-xl border border-red-200 bg-red-50 p-5">
+            <h2 className="font-semibold text-red-700">
+              Gagal memuat pesanan
+            </h2>
+
+            <p className="mt-2 text-sm text-red-600">
+              {ordersError}
+            </p>
+
+            {ordersErrorStatus && (
+              <p className="mt-1 text-xs text-red-600">
+                Status API: {ordersErrorStatus}
+              </p>
+            )}
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={btn.primary}
+                onClick={refreshOrders}
+              >
+                Coba Lagi
+              </button>
+
+              {ordersErrorStatus === 401 && (
+                <Link
+                  href="/login"
+                  className={btn.ghost}
+                >
+                  Login Kembali
+                </Link>
+              )}
+            </div>
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  // ========================================
+  // TAMPILAN UTAMA
+  // ========================================
 
   return (
     <>
@@ -169,18 +518,51 @@ export default function AdminOrders() {
         <button
           type="button"
           onClick={exportExcel}
-          disabled={!list.length}
+          disabled={!list.length || busy}
           className={btn.ghost}
         >
           <Icon name="download" />
           Ekspor Excel
         </button>
 
-        <Link href="/admin/catat" className={btn.lime}>
+        <Link
+          href="/admin/catat"
+          className={btn.lime}
+        >
           <Icon name="add" />
           Tambah Pesanan
         </Link>
       </PageHeader>
+
+      {/* Loading pengambilan data */}
+      {ordersLoading && (
+        <div
+          role="status"
+          className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600"
+        >
+          Memuat pesanan dari backend...
+        </div>
+      )}
+
+      {/* Loading penyimpanan */}
+      {saving && (
+        <div
+          role="status"
+          className="mb-4 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-700"
+        >
+          Menyimpan perubahan pesanan...
+        </div>
+      )}
+
+      {/* Error penyimpanan */}
+      {savingError && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          {savingError}
+        </div>
+      )}
 
       {/* Ringkasan pesanan */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -207,14 +589,17 @@ export default function AdminOrders() {
       </div>
 
       <section className={card}>
-        {/* Filter status pesanan */}
+        {/* Filter status */}
         <div className="flex flex-wrap items-center gap-2">
           <Tabs
             value={tab}
             onChange={go}
             items={[
               ["semua", "Semua"],
-              ...(Object.keys(STATUS) as OrderStatus[]).map(
+
+              ...(
+                Object.keys(STATUS) as OrderStatus[]
+              ).map(
                 (s): [OrderStatus, string] => [
                   s,
                   STATUS[s].label,
@@ -224,29 +609,37 @@ export default function AdminOrders() {
           />
         </div>
 
-        {/* Pencarian, tipe, dan waktu dalam satu baris */}
+        {/* Pencarian, tipe, dan waktu */}
         <div className="my-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <input
             className={`${input} min-w-0 sm:max-w-sm`}
             placeholder="Cari nota, nama, WA, frame..."
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) =>
+              setQuery(e.target.value)
+            }
           />
 
           <select
             className={`${input} sm:!w-auto sm:min-w-[180px]`}
             value={type}
             onChange={(e) =>
-              setType(e.target.value as OrderType | "")
+              setType(
+                e.target.value as OrderType | ""
+              )
             }
           >
-            <option value="">Semua Tipe</option>
+            <option value="">
+              Semua Tipe
+            </option>
 
-            {Object.entries(ORDER_TYPE).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
+            {Object.entries(ORDER_TYPE).map(
+              ([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              )
+            )}
           </select>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -255,6 +648,16 @@ export default function AdminOrders() {
               onChange={setPeriod}
             />
           </div>
+
+          <button
+            type="button"
+            className={btn.ghost}
+            disabled={busy}
+            onClick={refreshOrders}
+          >
+            <Icon name="refresh" />
+            Refresh
+          </button>
         </div>
 
         {/* Aksi pesanan terpilih */}
@@ -267,9 +670,11 @@ export default function AdminOrders() {
             <button
               type="button"
               className={btn.ghost}
+              disabled={busy}
               onClick={() => {
                 const lab = selected.filter(
-                  (o) => o.status === "sedang-dibuat"
+                  (o) =>
+                    o.status === "sedang-dibuat"
                 );
 
                 if (lab.length) {
@@ -288,9 +693,19 @@ export default function AdminOrders() {
             <button
               type="button"
               className={btn.primary}
+              disabled={
+                busy ||
+                !selected.every(
+                  (o) =>
+                    o.status === "sedang-dibuat" &&
+                    canChangeStatus(o, "siap")
+                )
+              }
               onClick={markReady}
             >
-              Tandai Siap
+              {saving
+                ? "Menyimpan..."
+                : "Tandai Siap"}
             </button>
           </div>
         )}
@@ -304,6 +719,7 @@ export default function AdminOrders() {
                   <input
                     type="checkbox"
                     aria-label="Pilih semua"
+                    disabled={busy}
                     checked={
                       list.length > 0 &&
                       selected.length === list.length
@@ -343,35 +759,50 @@ export default function AdminOrders() {
                     <input
                       type="checkbox"
                       aria-label={`Pilih ${o.id}`}
+                      disabled={busy}
                       checked={picked.includes(o.id)}
                       onChange={() =>
                         setPicked((p) =>
                           p.includes(o.id)
-                            ? p.filter((x) => x !== o.id)
+                            ? p.filter(
+                                (x) => x !== o.id
+                              )
                             : [...p, o.id]
                         )
                       }
                     />
                   </td>
 
+                  {/* Nomor nota */}
                   <td className="p-2 tabular-nums">
                     <b>{o.id}</b>
+
                     <br />
 
                     <span className="text-slate-500">
                       {formatDate(o.createdAt)}
                     </span>
+
+                    {o.source === "local" && (
+                      <div className="mt-1 text-xs text-amber-600">
+                        Data lokal
+                      </div>
+                    )}
                   </td>
 
+                  {/* Pelanggan */}
                   <td className="p-2">
                     {customer(o.customerId).name}
+
                     <br />
 
                     <span className="text-slate-500">
-                      {customer(o.customerId).phone}
+                      {customer(o.customerId).phone ||
+                        "-"}
                     </span>
                   </td>
 
+                  {/* Produk */}
                   <td className="p-2">
                     {[o.frame, o.lens]
                       .filter(Boolean)
@@ -384,17 +815,20 @@ export default function AdminOrders() {
                     </span>
                   </td>
 
+                  {/* Status */}
                   <td className="p-2">
                     <Badge status={o.status} />
                   </td>
 
+                  {/* Total */}
                   <td className="whitespace-nowrap p-2 tabular-nums">
                     {rupiah(o.total)}
                   </td>
 
+                  {/* Aksi */}
                   <td className="whitespace-nowrap p-2">
                     <Link
-                      href={`/admin/pesanan?open=${o.id}`}
+                      href={detailHref(o.id)}
                       className={btn.ghost}
                     >
                       Lihat
@@ -402,14 +836,11 @@ export default function AdminOrders() {
 
                     <button
                       type="button"
-                      className={btn.ghost}
-                      onClick={() =>
-                        setEdit({
-                          id: o.id,
-                          status: o.status,
-                          note: o.note ?? "",
-                        })
+                      className={`${btn.ghost} disabled:cursor-not-allowed disabled:opacity-40`}
+                      disabled={
+                        busy || !canEditOrder(o)
                       }
+                      onClick={() => openEdit(o)}
                     >
                       Ubah
                     </button>
@@ -420,29 +851,55 @@ export default function AdminOrders() {
           </table>
         </div>
 
-        {list.length === 0 && (
+        {/* Data kosong */}
+        {!ordersLoading && list.length === 0 && (
           <p className="py-6 text-center text-sm text-slate-500">
             Tidak ada pesanan yang cocok.
           </p>
         )}
+
+        {!ordersLoading && list.length > 0 && (
+          <p className="mt-4 text-xs text-slate-500">
+            Menampilkan {list.length} dari{" "}
+            {orders.length} pesanan.
+          </p>
+        )}
       </section>
 
-      {/* Modal detail pesanan */}
+      {/* ========================================
+          MODAL DETAIL PESANAN
+          ======================================== */}
+
       {detail && (
         <Modal
           title={`Detail ${detail.id}`}
-          onClose={() => router.replace("/admin/pesanan")}
+          onClose={() => {
+            if (!saving) closeDetail();
+          }}
         >
           <div className="flex items-center justify-between">
             <div>
-              <b>{customer(detail.customerId).name}</b>
+              <b>
+                {customer(detail.customerId).name}
+              </b>
+
               <br />
-              {customer(detail.customerId).phone}
+
+              {customer(detail.customerId).phone ||
+                "-"}
             </div>
 
             <Badge status={detail.status} />
           </div>
 
+          {detail.source === "local" && (
+            <div className="rounded-lg bg-amber-50 p-3 text-xs text-amber-700">
+              Pesanan ini masih tersimpan secara
+              lokal, belum masuk database backend.
+            </div>
+          )}
+
+          {/* Informasi produk */}
           <p className="text-sm">
             {[detail.frame, detail.lens]
               .filter(Boolean)
@@ -454,6 +911,7 @@ export default function AdminOrders() {
             {rupiah(detail.total)}
           </p>
 
+          {/* Resep */}
           {detail.rx ? (
             <RxTable rx={detail.rx} />
           ) : (
@@ -462,31 +920,109 @@ export default function AdminOrders() {
             </p>
           )}
 
+          {/* Sumber resep */}
+          {detail.prescriptionSource && (
+            <div className="rounded-lg bg-slate-50 p-3 text-sm">
+              <span className="font-medium">
+                Sumber resep:{" "}
+              </span>
+
+              {detail.prescriptionSource === "OCR"
+                ? "Ekstraksi AI / OCR"
+                : "Input Manual"}
+            </div>
+          )}
+
+          {/* Peringatan OCR */}
+          {!!detail.prescriptionWarnings?.length && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+              <b>Peringatan resep</b>
+
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {detail.prescriptionWarnings.map(
+                  (warning, index) => (
+                    <li key={index}>
+                      {warning}
+                    </li>
+                  )
+                )}
+              </ul>
+            </div>
+          )}
+
+          {/* Dokter */}
+          <p className="text-sm">
+            Dokter: {detail.doctor || "-"}
+          </p>
+
+          {/* Catatan */}
           <p className="text-sm">
             Catatan: {detail.note || "-"}
           </p>
 
+          {/* Catatan revisi */}
+          {detail.revisionNote && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              <b>Catatan Revisi</b>
+
+              <p className="mt-1">
+                {detail.revisionNote}
+              </p>
+            </div>
+          )}
+
+          {/* Progres lab */}
+          {detail.status === "sedang-dibuat" && (
+            <div className="rounded-xl border border-slate-200 p-3 text-sm">
+              <b>Progres Laboratorium</b>
+
+              <div className="mt-2 space-y-1 text-slate-600">
+                <p>
+                  Meja: {detail.lab.table}
+                </p>
+
+                <p>
+                  Tahapan: {detail.lab.step}/4
+                </p>
+
+                <p>
+                  Quality Control:{" "}
+                  {
+                    detail.lab.qc.filter(Boolean)
+                      .length
+                  }
+                  /4
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Aksi detail */}
           <div className="flex flex-wrap justify-end gap-2">
-            <a
-              className={btn.ghost}
-              target="_blank"
-              rel="noreferrer"
-              href={waLink(
-                customer(detail.customerId).phone,
-                `Halo, pesanan ${detail.id} berstatus: ${
-                  STATUS[detail.status].label
-                }.`
-              )}
-            >
-              <Icon name="chat" />
-              WhatsApp
-            </a>
+            {customer(detail.customerId).phone.trim() && (
+              <a
+                className={btn.ghost}
+                target="_blank"
+                rel="noreferrer"
+                href={waLink(
+                  customer(detail.customerId).phone,
+                  `Halo, pesanan ${detail.id} berstatus: ${
+                    STATUS[detail.status].label
+                  }.`
+                )}
+              >
+                <Icon name="chat" />
+                WhatsApp
+              </a>
+            )}
 
             {(detail.status === "perlu-dicek" ||
               detail.status === "revisi") && (
               <Link
                 className={btn.primary}
-                href={`/admin/validasi?id=${detail.id}`}
+                href={`/admin/validasi?id=${encodeURIComponent(
+                  detail.id
+                )}`}
               >
                 Cek Resep
               </Link>
@@ -495,82 +1031,161 @@ export default function AdminOrders() {
             {detail.status === "sedang-dibuat" && (
               <Link
                 className={btn.primary}
-                href={`/admin/lab?id=${detail.id}`}
+                href={`/admin/lab?id=${encodeURIComponent(
+                  detail.id
+                )}`}
               >
                 Buka di Lab
               </Link>
             )}
 
-            {detail.status === "siap" && (
-              <button
-                type="button"
-                className={btn.lime}
-                onClick={() => {
-                  setStatus([detail.id], "selesai");
-                  notify("Pesanan selesai.");
-                }}
-              >
-                Sudah Diterima
-              </button>
-            )}
+            {detail.status === "siap" &&
+              canChangeStatus(detail, "selesai") && (
+                <button
+                  type="button"
+                  className={btn.lime}
+                  disabled={busy}
+                  onClick={() =>
+                    markCompleted(detail)
+                  }
+                >
+                  {saving
+                    ? "Menyimpan..."
+                    : "Sudah Diterima"}
+                </button>
+              )}
           </div>
         </Modal>
       )}
 
-      {/* Modal ubah status */}
-      {edit && (
+      {/* ========================================
+          MODAL UBAH STATUS
+          ======================================== */}
+
+      {edit && editOrder && (
         <Modal
           title={`Ubah Status ${edit.id}`}
-          onClose={() => setEdit(null)}
+          onClose={() => {
+            if (!saving) setEdit(null);
+          }}
         >
+          <div className="rounded-xl bg-slate-50 p-3 text-sm">
+            <p className="mb-2 text-slate-500">
+              Status saat ini
+            </p>
+
+            <Badge status={editOrder.status} />
+          </div>
+
           <Field label="Status Baru">
             <select
               className={input}
               value={edit.status}
+              disabled={busy}
               onChange={(e) =>
                 setEdit({
                   ...edit,
-                  status: e.target.value as OrderStatus,
+                  status:
+                    e.target.value as OrderStatus,
                 })
               }
             >
-              {Object.entries(STATUS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v.label}
+              {availableStatuses.map((status) => (
+                <option
+                  key={status}
+                  value={status}
+                >
+                  {STATUS[status].label}
                 </option>
               ))}
             </select>
           </Field>
 
-          <Field label="Catatan">
-            <textarea
-              className={input}
-              rows={3}
-              value={edit.note}
-              onChange={(e) =>
-                setEdit({
-                  ...edit,
-                  note: e.target.value,
-                })
+          {/* Catatan revisi backend */}
+          {(edit.status === "revisi" ||
+            editOrder.source !== "backend") && (
+            <Field
+              label={
+                edit.status === "revisi"
+                  ? "Alasan Revisi"
+                  : "Catatan"
               }
-            />
-          </Field>
+            >
+              <textarea
+                className={input}
+                rows={3}
+                disabled={busy}
+                placeholder={
+                  edit.status === "revisi"
+                    ? "Masukkan alasan revisi resep..."
+                    : "Tambahkan catatan..."
+                }
+                value={edit.note}
+                onChange={(e) =>
+                  setEdit({
+                    ...edit,
+                    note: e.target.value,
+                  })
+                }
+              />
+            </Field>
+          )}
 
-          <button
-            type="button"
-            className={btn.primary}
-            onClick={() => {
-              updateOrder(edit.id, {
-                status: edit.status,
-                note: edit.note,
-              });
+          {editOrder.source === "backend" && (
+            <p className="text-xs text-slate-500">
+              Pilihan status mengikuti tahapan yang
+              diizinkan oleh backend.
+            </p>
+          )}
 
-              setEdit(null);
-              notify("Status pesanan diperbarui.");
-            }}
-          >
-            Simpan Perubahan
-          </button>
+          {edit.status === "dibatalkan" &&
+            editOrder.status !== "dibatalkan" && (
+              <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                Pastikan pesanan memang akan
+                dibatalkan sebelum menyimpan
+                perubahan.
+              </div>
+            )}
+
+          {savingError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+            >
+              {savingError}
+            </div>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              className={btn.ghost}
+              disabled={busy}
+              onClick={() => setEdit(null)}
+            >
+              Batal
+            </button>
+
+            <button
+              type="button"
+              className={`${btn.primary} disabled:cursor-not-allowed disabled:opacity-50`}
+              disabled={
+                busy ||
+                !availableStatuses.includes(
+                  edit.status
+                ) ||
+                (editOrder.source === "backend" &&
+                  edit.status === editOrder.status) ||
+                (edit.status === "revisi" &&
+                  !edit.note.trim())
+              }
+              onClick={saveEdit}
+            >
+              {saving
+                ? "Menyimpan..."
+                : "Simpan Perubahan"}
+            </button>
+          </div>
         </Modal>
       )}
     </>
