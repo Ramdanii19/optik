@@ -25,7 +25,10 @@ interface RegisterPayload {
 
 const SESSION_KEY = "optik-demo-session";
 const AUTH_SESSION_KEY = "optik-auth-session";
+const AUTH_CHANGE_EVENT = "optik:auth-change";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+let cachedUserSession: string | null | undefined;
+let cachedUser: AuthUser | null = null;
 
 export class AuthApiError extends Error {
   constructor(
@@ -79,6 +82,28 @@ function readStoredAuthSession(): AuthSession | null {
   } catch {
     return null;
   }
+}
+
+function notifyAuthChange() {
+  cachedUserSession = undefined;
+  window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
+}
+
+export function subscribeToAuthChanges(onChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+
+  const handleStorageChange = () => {
+    cachedUserSession = undefined;
+    onChange();
+  };
+
+  window.addEventListener(AUTH_CHANGE_EVENT, onChange);
+  window.addEventListener("storage", handleStorageChange);
+
+  return () => {
+    window.removeEventListener(AUTH_CHANGE_EVENT, onChange);
+    window.removeEventListener("storage", handleStorageChange);
+  };
 }
 
 function getAuthError(response: Response, payload: unknown): AuthApiError {
@@ -233,6 +258,7 @@ async function requestAuth(
       JSON.stringify({ token: body.token, user })
     );
     window.sessionStorage.removeItem(SESSION_KEY);
+    notifyAuthChange();
   } catch {
     throw new Error(
       "Autentikasi berhasil, tetapi sesi tidak dapat disimpan di browser. Periksa pengaturan penyimpanan browser Anda."
@@ -275,22 +301,45 @@ export async function registerUser({
 export function getCurrentUser(): AuthUser | null {
   if (typeof window === "undefined") return null;
 
-  const authSession = readStoredAuthSession();
-  if (authSession) return authSession.user;
-
-  if (process.env.NODE_ENV !== "development") return null;
-
+  let storedAuthSession: string | null;
+  let storedLegacySession: string | null;
   try {
-    const session =
-      sessionStorage.getItem(SESSION_KEY);
-
-    if (!session) return null;
-
-    const user: unknown = JSON.parse(session);
-    return isAuthUser(user) ? user : null;
+    storedAuthSession = window.sessionStorage.getItem(AUTH_SESSION_KEY);
+    storedLegacySession =
+      process.env.NODE_ENV === "development"
+        ? window.sessionStorage.getItem(SESSION_KEY)
+        : null;
   } catch {
+    cachedUserSession = null;
+    cachedUser = null;
     return null;
   }
+  const storedSession = storedAuthSession ?? storedLegacySession;
+  if (storedSession === cachedUserSession) return cachedUser;
+
+  cachedUserSession = storedSession;
+  cachedUser = null;
+  if (!storedSession) return null;
+  try {
+    const stored: unknown = JSON.parse(storedSession);
+    if (storedAuthSession) {
+      const session = asRecord(stored);
+      if (
+        session &&
+        typeof session.token === "string" &&
+        session.token &&
+        isAuthUser(session.user)
+      ) {
+        cachedUser = session.user;
+      }
+    } else if (isAuthUser(stored)) {
+      cachedUser = stored;
+    }
+  } catch {
+    cachedUser = null;
+  }
+
+  return cachedUser;
 }
 
 export function getAuthToken(): string | null {
@@ -301,5 +350,6 @@ export function logoutUser(): void {
   if (typeof window !== "undefined") {
     sessionStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(AUTH_SESSION_KEY);
+    notifyAuthChange();
   }
 }
