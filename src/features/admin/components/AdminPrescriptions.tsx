@@ -1,21 +1,12 @@
+
 "use client";
 
 import Link from "next/link";
-
 import { useSearchParams } from "next/navigation";
-
-import {
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useAdmin } from "../context/AdminContext";
-
-import type {
-  Order,
-  Rx,
-} from "../types/admin";
+import type { Order, Rx } from "../types/admin";
 
 import {
   formatDate,
@@ -24,7 +15,6 @@ import {
 } from "../utils/customerUtils";
 
 import { exportOrdersExcel } from "../utils/exportOrders";
-
 import { printPrescription } from "../utils/printPrescription";
 
 import {
@@ -91,6 +81,112 @@ function isOld(iso: string) {
 }
 
 // ========================================
+// FORMAT FRAME
+// ========================================
+
+function getFrameLabel(order: Order): string {
+  if (order.frame?.trim()) {
+    return order.frame;
+  }
+
+  return order.type === "lensa"
+    ? "Tanpa Frame Katalog"
+    : "Frame belum tersedia";
+}
+
+function formatFrameSize(
+  value: number | null | undefined
+): string {
+  if (
+    value == null ||
+    !Number.isFinite(value) ||
+    value <= 0
+  ) {
+    return "-";
+  }
+
+  return `${value} mm`;
+}
+
+function formatFrameType(
+  value: string | null | undefined
+): string {
+  switch (value) {
+    case "full_rim":
+      return "Full Rim";
+
+    case "semi_rimless":
+      return "Semi Rimless";
+
+    case "rimless":
+      return "Rimless";
+
+    default:
+      return value?.trim() || "-";
+  }
+}
+
+function isWithoutCatalogFrame(
+  order: Order
+): boolean {
+  return (
+    order.type === "lensa" &&
+    !order.frameId &&
+    !order.frame?.trim()
+  );
+}
+
+// ========================================
+// TOTAL PD
+// ========================================
+
+function getTotalPD(rx: Rx): string {
+  if (rx.pdMode === "total") {
+    const total = rx.pdTotal?.trim();
+
+    return total &&
+      Number.isFinite(Number(total)) &&
+      Number(total) > 0
+      ? String(Number(total))
+      : "-";
+  }
+
+  const right = rx.od.pd.trim();
+  const left = rx.os.pd.trim();
+
+  if (
+    !right ||
+    !left ||
+    !Number.isFinite(Number(right)) ||
+    !Number.isFinite(Number(left)) ||
+    Number(right) <= 0 ||
+    Number(left) <= 0
+  ) {
+    return "-";
+  }
+
+  return String(Number(right) + Number(left));
+}
+
+// ========================================
+// STATUS PESANAN
+// ========================================
+
+const STATUS_LABELS: Record<
+  Order["status"],
+  string
+> = {
+  "menunggu-pembayaran": "Menunggu Pembayaran",
+  "perlu-dicek": "Perlu Dicek",
+  revisi: "Butuh Revisi",
+  "sedang-dibuat": "Sedang Dibuat",
+  siap: "Siap Diambil",
+  dikirim: "Dikirim",
+  selesai: "Selesai",
+  dibatalkan: "Dibatalkan",
+};
+
+// ========================================
 // ADMIN PRESCRIPTIONS
 // ========================================
 
@@ -113,7 +209,6 @@ export default function AdminPrescriptions() {
     customersErrorStatus,
 
     refreshAdminData,
-
     notify,
   } = useAdmin();
 
@@ -127,14 +222,12 @@ export default function AdminPrescriptions() {
   const [pickedOrder, setPickedOrder] =
     useState<string | null>(null);
 
-  const [query, setQuery] =
-    useState("");
+  const [query, setQuery] = useState("");
 
   const [filter, setFilter] =
     useState<PrescriptionFilter>("semua");
 
-  const [photo, setPhoto] =
-    useState("");
+  const [photo, setPhoto] = useState("");
 
   const [exporting, setExporting] =
     useState(false);
@@ -166,6 +259,7 @@ export default function AdminPrescriptions() {
   useEffect(() => {
     setPicked(customerParam);
     setPickedOrder(null);
+    setPhoto("");
   }, [customerParam]);
 
   // ========================================
@@ -209,7 +303,6 @@ export default function AdminPrescriptions() {
     return customers
       .map((customer) => ({
         customer,
-
         history:
           historyMap.get(customer.id) ?? [],
       }))
@@ -269,9 +362,12 @@ export default function AdminPrescriptions() {
         record.customer.phone,
         record.customer.email ?? "",
 
-        ...record.history.map(
-          (order) => order.id
-        ),
+        ...record.history.flatMap((order) => [
+          order.id,
+          order.lens,
+          getFrameLabel(order),
+          formatFrameType(order.frameSize?.type),
+        ]),
       ]
         .join(" ")
         .toLowerCase();
@@ -317,6 +413,46 @@ export default function AdminPrescriptions() {
     active?.periodHistory.find(
       (order) => order.id === pickedOrder
     ) ?? active?.periodHistory[0];
+
+  const frameSpecifications = selectedOrder
+    ? [
+        {
+          label: "Lebar Frame",
+          value: formatFrameSize(
+            selectedOrder.frameSize?.width
+          ),
+        },
+        {
+          label: "Lebar Bridge",
+          value: formatFrameSize(
+            selectedOrder.frameSize?.bridge
+          ),
+        },
+        {
+          label: "Tinggi Frame",
+          value: formatFrameSize(
+            selectedOrder.frameSize?.height
+          ),
+        },
+        {
+          label: "Diameter Lensa",
+          value: formatFrameSize(
+            selectedOrder.frameSize?.lensDiameter
+          ),
+        },
+        {
+          label: "Jenis Frame",
+          value: formatFrameType(
+            selectedOrder.frameSize?.type
+          ),
+        },
+      ]
+    : [];
+
+  const hasFrameSpecifications =
+    frameSpecifications.some(
+      (item) => item.value !== "-"
+    );
 
   // ========================================
   // STATISTIK RESEP
@@ -372,12 +508,11 @@ export default function AdminPrescriptions() {
 
     try {
       await exportOrdersExcel({
-        filename:
-          `Arsip-Resep${
-            filter === "semua"
-              ? ""
-              : "-" + filter
-          }.xlsx`,
+        filename: `Arsip-Resep${
+          filter === "semua"
+            ? ""
+            : "-" + filter
+        }.xlsx`,
 
         sheetName: "Resep",
 
@@ -392,6 +527,7 @@ export default function AdminPrescriptions() {
           "Tanggal",
           "Pelanggan",
           "WhatsApp",
+          "Model Frame",
           "Lensa",
           "Status",
           "Sumber Resep",
@@ -405,41 +541,25 @@ export default function AdminPrescriptions() {
                 "ADD",
                 "PD",
               ].map(
-                (value) =>
-                  `${value} ${side}`
+                (value) => `${value} ${side}`
               )
           ),
 
           "Total PD",
           "Dokter / Klinik",
+          "Lebar Frame (mm)",
+          "Lebar Bridge (mm)",
+          "Tinggi Frame (mm)",
+          "Diameter Lensa (mm)",
+          "Jenis Frame",
+          "Catatan Pelanggan",
+          "Catatan Admin",
+          "Catatan Revisi",
         ],
 
         rows: exportRows.map(
           ({ o, c }, index) => {
             const rx = o.rx;
-
-            const rightPD =
-              rx.od.pd.trim();
-
-            const leftPD =
-              rx.os.pd.trim();
-
-            const totalPD =
-              rx.pdMode === "total"
-                ? rx.pdTotal || "-"
-                : rightPD &&
-                    leftPD &&
-                    Number.isFinite(
-                      Number(rightPD)
-                    ) &&
-                    Number.isFinite(
-                      Number(leftPD)
-                    )
-                  ? String(
-                      Number(rightPD) +
-                        Number(leftPD)
-                    )
-                  : "-";
 
             return [
               index + 1,
@@ -447,8 +567,9 @@ export default function AdminPrescriptions() {
               formatDate(o.createdAt),
               c.name,
               c.phone || "-",
+              getFrameLabel(o),
               o.lens || "-",
-              o.status,
+              STATUS_LABELS[o.status] ?? o.status,
 
               o.prescriptionSource === "OCR"
                 ? "OCR"
@@ -469,9 +590,22 @@ export default function AdminPrescriptions() {
                 ]
               ),
 
-              totalPD,
+              getTotalPD(rx),
 
               o.doctor || "-",
+
+              o.frameSize?.width ?? "-",
+              o.frameSize?.bridge ?? "-",
+              o.frameSize?.height ?? "-",
+              o.frameSize?.lensDiameter ?? "-",
+
+              formatFrameType(
+                o.frameSize?.type
+              ),
+
+              o.customerNote?.trim() || "-",
+              o.adminNote?.trim() || "-",
+              o.revisionNote?.trim() || "-",
             ];
           }
         ),
@@ -560,9 +694,7 @@ export default function AdminPrescriptions() {
         </Link>
       </PageHeader>
 
-      {/* ========================================
-          STATISTIK
-          ======================================== */}
+      {/* STATISTIK */}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat
@@ -602,9 +734,7 @@ export default function AdminPrescriptions() {
         />
       </div>
 
-      {/* ========================================
-          FILTER
-          ======================================== */}
+      {/* FILTER */}
 
       <section
         className={`${card} flex flex-wrap items-center gap-3`}
@@ -612,7 +742,7 @@ export default function AdminPrescriptions() {
         <input
           type="search"
           className={`${input} min-w-56 flex-1`}
-          placeholder="Cari nama, nota, atau WhatsApp..."
+          placeholder="Cari nama, nota, WhatsApp, atau frame..."
           value={query}
           onChange={(e) =>
             setQuery(e.target.value)
@@ -636,7 +766,7 @@ export default function AdminPrescriptions() {
         />
       </section>
 
-      {/* FILTER PELANGGAN DARI DAFTAR PELANGGAN */}
+      {/* FILTER PELANGGAN */}
 
       {customerParam && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm text-teal-800">
@@ -653,9 +783,7 @@ export default function AdminPrescriptions() {
         </div>
       )}
 
-      {/* ========================================
-          LOADING
-          ======================================== */}
+      {/* LOADING */}
 
       {loading && (
         <section className={card}>
@@ -667,9 +795,7 @@ export default function AdminPrescriptions() {
         </section>
       )}
 
-      {/* ========================================
-          ERROR
-          ======================================== */}
+      {/* ERROR */}
 
       {!loading && error && (
         <section className={card}>
@@ -709,18 +835,15 @@ export default function AdminPrescriptions() {
         </section>
       )}
 
-      {/* ========================================
-          DATA RESEP
-          ======================================== */}
+      {/* DATA RESEP */}
 
       {!loading && !error && (
         <div className="grid items-start gap-4 xl:grid-cols-5">
-          {/* ========================================
-              DAFTAR PELANGGAN
-              ======================================== */}
+
+          {/* DAFTAR PELANGGAN */}
 
           <section
-            className={`${card} h-fit xl:col-span-2`}
+            className={`${card} h-fit min-w-0 xl:col-span-2`}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold">
@@ -751,11 +874,9 @@ export default function AdminPrescriptions() {
                 key={record.customer.id}
                 type="button"
                 onClick={() => {
-                  setPicked(
-                    record.customer.id
-                  );
-
+                  setPicked(record.customer.id);
                   setPickedOrder(null);
+                  setPhoto("");
                 }}
                 className={`block w-full cursor-pointer rounded-xl p-3 text-left text-sm ${
                   active?.customer.id ===
@@ -764,7 +885,7 @@ export default function AdminPrescriptions() {
                     : "hover:bg-slate-50"
                 }`}
               >
-                <b>
+                <b className="break-words">
                   {record.customer.name}
                 </b>
 
@@ -772,8 +893,7 @@ export default function AdminPrescriptions() {
 
                 <span className="text-slate-500">
                   {formatDate(
-                    record.periodHistory[0]
-                      .createdAt
+                    record.periodHistory[0].createdAt
                   )}
 
                   {" • "}
@@ -790,19 +910,18 @@ export default function AdminPrescriptions() {
             ))}
           </section>
 
-          {/* ========================================
-              DETAIL RESEP
-              ======================================== */}
+          {/* DETAIL RESEP */}
 
           {active && selectedOrder ? (
             <section
-              className={`${card} flex flex-col gap-4 xl:col-span-3`}
+              className={`${card} flex min-w-0 flex-col gap-4 xl:col-span-3`}
             >
+
               {/* DATA PELANGGAN */}
 
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-bold">
+                <div className="min-w-0">
+                  <h2 className="break-words text-lg font-bold">
                     {active.customer.name}
                   </h2>
 
@@ -813,10 +932,8 @@ export default function AdminPrescriptions() {
 
                   {latest && (
                     <p className="mt-1 text-xs text-slate-500">
-                      Resep terakhir{" "}
-                      {formatDate(
-                        latest.createdAt
-                      )}
+                      Pencatatan resep terakhir{" "}
+                      {formatDate(latest.createdAt)}
                     </p>
                   )}
                 </div>
@@ -839,14 +956,14 @@ export default function AdminPrescriptions() {
                     Nomor Nota
                   </p>
 
-                  <b>
+                  <b className="break-all">
                     {selectedOrder.id}
                   </b>
                 </div>
 
                 <div>
                   <p className="text-xs text-slate-500">
-                    Tanggal Resep
+                    Tanggal Pencatatan
                   </p>
 
                   <b>
@@ -861,7 +978,7 @@ export default function AdminPrescriptions() {
                     Jenis Lensa
                   </p>
 
-                  <b>
+                  <b className="break-words">
                     {selectedOrder.lens || "-"}
                   </b>
                 </div>
@@ -871,7 +988,7 @@ export default function AdminPrescriptions() {
                     Dokter / Klinik
                   </p>
 
-                  <b>
+                  <b className="break-words">
                     {selectedOrder.doctor || "-"}
                   </b>
                 </div>
@@ -897,11 +1014,62 @@ export default function AdminPrescriptions() {
                     Model Frame
                   </p>
 
+                  <b className="break-words">
+                    {getFrameLabel(selectedOrder)}
+                  </b>
+                </div>
+
+                <div>
+                  <p className="text-xs text-slate-500">
+                    Tipe Pesanan
+                  </p>
+
                   <b>
-                    {selectedOrder.frame || "-"}
+                    {selectedOrder.type === "lensa"
+                      ? "Lensa Saja"
+                      : "Frame + Lensa"}
+                  </b>
+                </div>
+
+                <div>
+                  <p className="text-xs text-slate-500">
+                    Status Pesanan
+                  </p>
+
+                  <b>
+                    {STATUS_LABELS[
+                      selectedOrder.status
+                    ] ?? selectedOrder.status}
                   </b>
                 </div>
               </div>
+
+              {/* STATUS VALIDASI */}
+
+              {(selectedOrder.status === "perlu-dicek" ||
+                selectedOrder.status === "revisi") && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                  <div className="flex items-center gap-2 font-semibold">
+                    <Icon name="warning" />
+                    Resep Belum Tervalidasi
+                  </div>
+
+                  <p className="mt-1 text-xs leading-relaxed">
+                    Data resep masih memerlukan pemeriksaan
+                    atau revisi. Jangan digunakan sebagai
+                    ukuran final sebelum dikonfirmasi.
+                  </p>
+
+                  <Link
+                    href={`/admin/validasi?id=${encodeURIComponent(
+                      selectedOrder.id
+                    )}`}
+                    className="mt-2 inline-block text-xs font-semibold underline"
+                  >
+                    Buka Validasi Resep
+                  </Link>
+                </div>
+              )}
 
               {/* UKURAN LENSA */}
 
@@ -910,12 +1078,69 @@ export default function AdminPrescriptions() {
                   Ukuran Lensa
                 </h3>
 
-                <RxTable
-                  rx={selectedOrder.rx}
-                />
+                <div className="overflow-x-auto">
+                  <RxTable rx={selectedOrder.rx} />
+                </div>
               </div>
 
-              {/* CATATAN PEMBACAAN AI */}
+              {/* SPESIFIKASI FRAME */}
+
+              <div className="rounded-xl border border-slate-200 p-4">
+                <div className="mb-3 flex items-center gap-2">
+                  <Icon name="eyeglasses" />
+
+                  <h3 className="text-sm font-bold">
+                    Spesifikasi Frame
+                  </h3>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {frameSpecifications.map(
+                    (item) => (
+                      <div
+                        key={item.label}
+                        className="min-w-0 rounded-lg bg-slate-50 p-3"
+                      >
+                        <p className="text-xs text-slate-500">
+                          {item.label}
+                        </p>
+
+                        <p className="mt-1 break-words text-sm font-semibold">
+                          {item.value}
+                        </p>
+                      </div>
+                    )
+                  )}
+                </div>
+
+                {!hasFrameSpecifications && (
+                  <p className="mt-3 text-xs leading-relaxed text-slate-500">
+                    Data ukuran frame belum tersedia
+                    pada arsip pesanan.
+                  </p>
+                )}
+
+                {isWithoutCatalogFrame(
+                  selectedOrder
+                ) && (
+                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    <div className="flex items-center gap-2 font-semibold">
+                      <Icon name="info" />
+                      Tanpa Frame Katalog
+                    </div>
+
+                    <p className="mt-1 leading-relaxed">
+                      Pesanan tidak menggunakan frame
+                      katalog. Jika pelanggan menggunakan
+                      frame sendiri, konfirmasi kebutuhan
+                      pemasangan serta kondisi frame
+                      sebelum pengerjaan.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* CATATAN PEMERIKSAAN RESEP */}
 
               {!!selectedOrder
                 .prescriptionWarnings?.length && (
@@ -923,7 +1148,7 @@ export default function AdminPrescriptions() {
                   <div className="flex items-center gap-2 font-semibold">
                     <Icon name="warning" />
 
-                    Catatan Pembacaan AI
+                    Catatan Pemeriksaan Resep
                   </div>
 
                   <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -938,19 +1163,68 @@ export default function AdminPrescriptions() {
                 </div>
               )}
 
-              {/* CATATAN RESEP */}
+              {/* CATATAN PESANAN */}
 
-              {selectedOrder.note && (
-                <div className="rounded-xl bg-slate-50 p-3 text-sm">
-                  <h3 className="mb-1 font-semibold">
-                    Catatan
-                  </h3>
+              <div className="rounded-xl border border-slate-200 p-4">
+                <h3 className="mb-3 text-sm font-bold">
+                  Catatan Pesanan
+                </h3>
 
-                  <p className="whitespace-pre-wrap text-slate-600">
-                    {selectedOrder.note}
-                  </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+
+                  <div className="min-w-0 rounded-lg bg-slate-50 p-3 text-sm">
+                    <div className="mb-2 flex items-center gap-2 font-semibold">
+                      <Icon name="person" />
+                      Catatan Pelanggan
+                    </div>
+
+                    <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">
+                      {selectedOrder.customerNote?.trim() ||
+                        "Tidak ada catatan pelanggan."}
+                    </p>
+                  </div>
+
+                  <div className="min-w-0 rounded-lg bg-slate-50 p-3 text-sm">
+                    <div className="mb-2 flex items-center gap-2 font-semibold">
+                      <Icon name="description" />
+                      Catatan Admin
+                    </div>
+
+                    <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">
+                      {selectedOrder.adminNote?.trim() ||
+                        "Tidak ada catatan admin."}
+                    </p>
+                  </div>
                 </div>
-              )}
+
+                {!!selectedOrder.revisionNote?.trim() && (
+                  <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    <div className="mb-1 flex items-center gap-2 font-semibold">
+                      <Icon name="edit_note" />
+                      Catatan Revisi
+                    </div>
+
+                    <p className="whitespace-pre-wrap break-words text-xs leading-relaxed">
+                      {selectedOrder.revisionNote}
+                    </p>
+                  </div>
+                )}
+
+                {!!selectedOrder.note?.trim() &&
+                  !selectedOrder.customerNote?.trim() &&
+                  !selectedOrder.adminNote?.trim() &&
+                  !selectedOrder.revisionNote?.trim() && (
+                    <div className="mt-3 rounded-lg bg-slate-50 p-3">
+                      <h4 className="mb-1 text-sm font-semibold">
+                        Catatan Lainnya
+                      </h4>
+
+                      <p className="whitespace-pre-wrap break-words text-xs text-slate-600">
+                        {selectedOrder.note}
+                      </p>
+                    </div>
+                  )}
+              </div>
 
               {/* FOTO RESEP */}
 
@@ -970,7 +1244,6 @@ export default function AdminPrescriptions() {
                     }
                   >
                     <Icon name="image" />
-
                     Lihat Foto Resep
                   </button>
                 ) : (
@@ -985,20 +1258,24 @@ export default function AdminPrescriptions() {
                 )}
               </div>
 
-              {/* ========================================
-                  RIWAYAT RESEP
-                  ======================================== */}
+              {/* RIWAYAT RESEP */}
 
               <div>
-                <h3 className="mb-2 text-sm font-bold">
-                  Riwayat Resep
-                </h3>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">
+                    Riwayat Resep
+                  </h3>
+
+                  <span className="text-xs text-slate-500">
+                    {active.periodHistory.length} resep
+                  </span>
+                </div>
 
                 {active.periodHistory.map(
                   (order) => (
                     <div
                       key={order.id}
-                      className={`flex flex-wrap items-center gap-2 rounded-lg border-t border-slate-100 p-2 text-sm tabular-nums ${
+                      className={`flex flex-wrap items-center gap-2 rounded-lg border-t border-slate-100 p-3 text-sm tabular-nums ${
                         selectedOrder.id === order.id
                           ? "bg-teal-50"
                           : ""
@@ -1006,11 +1283,10 @@ export default function AdminPrescriptions() {
                     >
                       <button
                         type="button"
-                        onClick={() =>
-                          setPickedOrder(
-                            order.id
-                          )
-                        }
+                        onClick={() => {
+                          setPickedOrder(order.id);
+                          setPhoto("");
+                        }}
                         className="min-w-40 flex-1 text-left"
                       >
                         <b className="text-xs">
@@ -1025,8 +1301,17 @@ export default function AdminPrescriptions() {
                           OS {order.rx.os.sph || "-"}
                         </p>
 
-                        <p className="text-xs text-slate-500">
+                        <p className="mt-1 break-words text-xs text-slate-500">
                           {order.lens || "-"}
+                        </p>
+
+                        <p className="break-words text-xs text-slate-500">
+                          {getFrameLabel(order)}
+                        </p>
+
+                        <p className="mt-1 text-xs font-medium text-teal-700">
+                          {STATUS_LABELS[order.status] ??
+                            order.status}
                         </p>
                       </button>
 
@@ -1052,7 +1337,6 @@ export default function AdminPrescriptions() {
                         }
                       >
                         <Icon name="print" />
-
                         Cetak
                       </button>
                     </div>
@@ -1060,9 +1344,7 @@ export default function AdminPrescriptions() {
                 )}
               </div>
 
-              {/* ========================================
-                  TOMBOL AKSI
-                  ======================================== */}
+              {/* TOMBOL AKSI */}
 
               <div className="flex flex-wrap justify-end gap-2">
                 {active.customer.phone && (
@@ -1072,12 +1354,10 @@ export default function AdminPrescriptions() {
                     rel="noreferrer"
                     href={waLink(
                       active.customer.phone,
-
                       `Halo ${active.customer.name}, kami dari ${settings.profile.name}. Kami ingin mengingatkan untuk melakukan pemeriksaan mata kembali apabila diperlukan.`
                     )}
                   >
                     <Icon name="chat" />
-
                     Ingatkan Cek Mata
                   </a>
                 )}
@@ -1090,20 +1370,31 @@ export default function AdminPrescriptions() {
                   }
                 >
                   <Icon name="print" />
-
                   Cetak Resep
                 </button>
 
-                <Link
-                  className={btn.primary}
-                  href={`/admin/catat?repeat=${encodeURIComponent(
-                    selectedOrder.id
-                  )}`}
-                >
-                  <Icon name="autorenew" />
-
-                  Pesan Ulang
-                </Link>
+                {selectedOrder.status === "perlu-dicek" ||
+                selectedOrder.status === "revisi" ? (
+                  <button
+                    type="button"
+                    className={`${btn.primary} cursor-not-allowed opacity-50`}
+                    disabled
+                    title="Validasi resep terlebih dahulu"
+                  >
+                    <Icon name="autorenew" />
+                    Pesan Ulang
+                  </button>
+                ) : (
+                  <Link
+                    className={btn.primary}
+                    href={`/admin/catat?repeat=${encodeURIComponent(
+                      selectedOrder.id
+                    )}`}
+                  >
+                    <Icon name="autorenew" />
+                    Pesan Ulang
+                  </Link>
+                )}
               </div>
             </section>
           ) : (
@@ -1122,9 +1413,7 @@ export default function AdminPrescriptions() {
         </div>
       )}
 
-      {/* ========================================
-          MODAL FOTO RESEP
-          ======================================== */}
+      {/* MODAL FOTO RESEP */}
 
       {photo && (
         <Modal

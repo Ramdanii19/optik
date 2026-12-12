@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -8,7 +9,6 @@ import {
 import { useState } from "react";
 
 import { useAdmin } from "../context/AdminContext";
-
 import type { Order } from "../types/admin";
 
 import { waLink } from "../utils/customerUtils";
@@ -27,6 +27,187 @@ import {
   card,
   input,
 } from "./AdminUI";
+
+// ========================================
+// HELPER SPESIFIKASI FRAME
+// ========================================
+
+function formatFrameSize(
+  value: number | null | undefined
+): string {
+  if (
+    value == null ||
+    !Number.isFinite(value) ||
+    value <= 0
+  ) {
+    return "-";
+  }
+
+  return `${value} mm`;
+}
+
+function formatFrameType(
+  type: string | null | undefined
+): string {
+  switch (type) {
+    case "full_rim":
+      return "Full Rim";
+
+    case "semi_rimless":
+      return "Semi Rimless";
+
+    case "rimless":
+      return "Rimless";
+
+    default:
+      return type?.trim() || "-";
+  }
+}
+
+function getFrameLabel(order: Order): string {
+  if (order.frame?.trim()) {
+    return order.frame;
+  }
+
+  return order.type === "lensa"
+    ? "Tanpa Frame Katalog"
+    : "Frame belum tersedia";
+}
+
+function isWithoutCatalogFrame(
+  order: Order
+): boolean {
+  return (
+    order.type === "lensa" &&
+    !order.frameId &&
+    !order.frame?.trim()
+  );
+}
+
+// ========================================
+// KOMPONEN SPESIFIKASI FRAME
+// ========================================
+
+function FrameSpecifications({
+  order,
+}: {
+  order: Order;
+}) {
+  const specifications = [
+    {
+      label: "Lebar Frame",
+      value: formatFrameSize(
+        order.frameSize?.width
+      ),
+    },
+    {
+      label: "Lebar Bridge",
+      value: formatFrameSize(
+        order.frameSize?.bridge
+      ),
+    },
+    {
+      label: "Tinggi Frame",
+      value: formatFrameSize(
+        order.frameSize?.height
+      ),
+    },
+    {
+      label: "Diameter Lensa",
+      value: formatFrameSize(
+        order.frameSize?.lensDiameter
+      ),
+    },
+    {
+      label: "Jenis Frame",
+      value: formatFrameType(
+        order.frameSize?.type
+      ),
+    },
+  ];
+
+  const hasSpecifications =
+    specifications.some(
+      (item) => item.value !== "-"
+    );
+
+  return (
+    <div className="rounded-xl border border-slate-200 p-4">
+      <div className="mb-4 flex items-center gap-3">
+        <div className="flex size-10 items-center justify-center rounded-lg bg-teal-50 text-[#186764]">
+          <Icon name="eyeglasses" />
+        </div>
+
+        <div>
+          <h3 className="font-bold text-[#072f2e]">
+            Spesifikasi Frame
+          </h3>
+
+          <p className="text-xs text-slate-500">
+            Informasi frame untuk pemeriksaan
+            dan perakitan.
+          </p>
+        </div>
+      </div>
+
+      <div className="mb-3 rounded-lg bg-[#f0f7f5] p-3">
+        <p className="text-xs text-slate-500">
+          Frame Pesanan
+        </p>
+
+        <p className="mt-1 text-sm font-semibold text-[#072f2e]">
+          {getFrameLabel(order)}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        {specifications.map((item) => (
+          <div
+            key={item.label}
+            className="rounded-lg bg-slate-50 p-3"
+          >
+            <p className="text-xs text-slate-500">
+              {item.label}
+            </p>
+
+            <p className="mt-1 text-sm font-semibold text-slate-800">
+              {item.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {!hasSpecifications && (
+        <p className="mt-3 text-xs text-slate-500">
+          Spesifikasi ukuran frame belum tersedia
+          pada data pesanan.
+        </p>
+      )}
+
+      {isWithoutCatalogFrame(order) && (
+        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+          <div className="mb-2 flex items-center gap-2 font-semibold">
+            <Icon name="info" />
+            Perhatian Frame Pelanggan
+          </div>
+
+          <p>
+            Jika pelanggan menggunakan frame
+            milik sendiri, pastikan kondisi
+            dan ukuran frame diperiksa oleh
+            tenaga optik sebelum proses
+            pemotongan dan pemasangan lensa.
+          </p>
+
+          <p className="mt-2">
+            Konfirmasi penerimaan frame belum
+            tersedia pada sistem backend.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ========================================
 // HALAMAN VALIDASI RESEP
@@ -73,9 +254,16 @@ export default function AdminValidation() {
 
     return (
       (tab === "semua" || o.status === tab) &&
-      `${o.id} ${c?.name ?? ""} ${
-        c?.phone ?? ""
-      } ${o.frame} ${o.lens}`
+      [
+        o.id,
+        c?.name ?? "",
+        c?.phone ?? "",
+        getFrameLabel(o),
+        o.lens,
+        formatFrameType(o.frameSize?.type),
+        o.customerNote ?? "",
+      ]
+        .join(" ")
         .toLowerCase()
         .includes(q)
     );
@@ -146,7 +334,7 @@ export default function AdminValidation() {
     <>
       <PageHeader
         title="Cek Detail Resep"
-        desc="Periksa ukuran lensa dan PD sebelum kacamata dibuat."
+        desc="Periksa ukuran lensa, PD, dan spesifikasi frame sebelum kacamata dibuat."
       >
         <button
           type="button"
@@ -210,7 +398,8 @@ export default function AdminValidation() {
                 "perlu-dicek",
                 `Perlu Dicek (${
                   queue.filter(
-                    (o) => o.status === "perlu-dicek"
+                    (o) =>
+                      o.status === "perlu-dicek"
                   ).length
                 })`,
               ],
@@ -228,11 +417,30 @@ export default function AdminValidation() {
           <div className="mt-3 flex flex-col gap-2">
             {!ordersLoading &&
               list.length === 0 && (
-                <p className="text-sm text-slate-500">
-                  {q
-                    ? "Tidak ada yang cocok."
-                    : "Antrean kosong."}
-                </p>
+                <div className="space-y-3">
+                  <p className="text-sm text-slate-500">
+                    {q
+                      ? "Tidak ada yang cocok."
+                      : "Antrean kosong."}
+                  </p>
+
+                  {!q && queue.length === 0 && (
+                    <div className="rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-500">
+                      Pesanan akan muncul di sini
+                      apabila berstatus Perlu Dicek
+                      atau Revisi.
+
+                      <div className="mt-2">
+                        <Link
+                          href="/admin/pesanan"
+                          className="font-semibold text-[#186764] hover:underline"
+                        >
+                          Lihat semua pesanan
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
 
             {list.map((o) => (
@@ -270,8 +478,16 @@ export default function AdminValidation() {
                 <span className="text-slate-500">
                   {[o.frame, o.lens]
                     .filter(Boolean)
-                    .join(" + ")}
+                    .join(" + ") || "-"}
                 </span>
+
+                {isWithoutCatalogFrame(o) && (
+                  <div className="mt-2">
+                    <span className="inline-flex rounded-full bg-teal-50 px-2 py-1 text-[10px] font-medium text-[#186764]">
+                      Tanpa Frame Katalog
+                    </span>
+                  </div>
+                )}
 
                 {o.prescriptionSource === "OCR" && (
                   <div className="mt-2 flex items-center gap-1 text-xs text-teal-700">
@@ -294,7 +510,7 @@ export default function AdminValidation() {
 
         {active ? (
           <Detail
-            key={`${active.id}-${active.status}-${JSON.stringify(active.rx)}`}
+            key={`${active.id}-${active.status}-${JSON.stringify(active.rx)}-${JSON.stringify(active.frameSize)}`}
             order={active}
           />
         ) : (
@@ -342,12 +558,6 @@ function Detail({
     order.note ?? ""
   );
 
-  const [checks, setChecks] = useState([
-    false,
-    false,
-    false,
-  ]);
-
   const [reason, setReason] =
     useState<string | null>(null);
 
@@ -363,6 +573,9 @@ function Detail({
 
   const isBackend =
     order.source === "backend";
+
+  const withoutCatalogFrame =
+    isWithoutCatalogFrame(order);
 
   const issues = rx
     ? validatePrescription(rx)
@@ -387,6 +600,10 @@ function Detail({
   const canEditPrescription =
     pending && !isBackend && !busy;
 
+  // ========================================
+  // DAFTAR PERIKSA
+  // ========================================
+
   const CHECKS = [
     order.photo
       ? "Ukuran lensa sesuai foto resep"
@@ -397,7 +614,25 @@ function Detail({
     order.type === "lensa"
       ? "Jenis lensa sesuai pesanan"
       : "Jenis lensa dan frame sesuai pesanan",
+
+    ...(withoutCatalogFrame
+      ? [
+          "Kebutuhan perakitan dan penggunaan frame pelanggan telah dikonfirmasi",
+        ]
+      : []),
   ];
+
+  const [checks, setChecks] = useState<boolean[]>(
+    () => CHECKS.map(() => false)
+  );
+
+  const allChecked =
+    checks.length === CHECKS.length &&
+    checks.every(Boolean);
+
+  const resetChecks = () => {
+    setChecks(CHECKS.map(() => false));
+  };
 
   // ========================================
   // MENYETUJUI RESEP
@@ -410,6 +645,7 @@ function Detail({
       notify(
         "Data pelanggan tidak ditemukan."
       );
+
       return;
     }
 
@@ -417,13 +653,15 @@ function Detail({
       notify(
         "Periksa kembali ukuran resep sebelum menyetujui pesanan."
       );
+
       return;
     }
 
-    if (!checks.every(Boolean)) {
+    if (!allChecked) {
       notify(
         "Lengkapi seluruh daftar periksa."
       );
+
       return;
     }
 
@@ -503,11 +741,7 @@ function Detail({
 
     setReason(null);
 
-    setChecks([
-      false,
-      false,
-      false,
-    ]);
+    resetChecks();
 
     notify(
       isBackend
@@ -517,9 +751,10 @@ function Detail({
   };
 
   const revisionMessage =
-    order.revisionNote ??
+    order.revisionNote?.trim() ||
     (order.status === "revisi"
-      ? savedRevision || (!isBackend ? order.note : "")
+      ? savedRevision ||
+        (!isBackend ? order.note : "")
       : "");
 
   // ========================================
@@ -528,7 +763,7 @@ function Detail({
 
   return (
     <section
-      className={`${card} flex flex-col gap-4 xl:col-span-3`}
+      className={`${card} flex min-w-0 flex-col gap-4 xl:col-span-3`}
     >
       {/* INFORMASI PESANAN */}
 
@@ -546,7 +781,7 @@ function Detail({
           <div className="text-sm text-slate-500">
             {[order.frame, order.lens]
               .filter(Boolean)
-              .join(" + ")}
+              .join(" + ") || "-"}
           </div>
 
           {customer?.phone && (
@@ -557,6 +792,32 @@ function Detail({
         </div>
 
         <Badge status={order.status} />
+      </div>
+
+      {/* INFORMASI JENIS PESANAN */}
+
+      <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3">
+        <div>
+          <p className="text-xs text-slate-500">
+            Jenis Pesanan
+          </p>
+
+          <p className="mt-1 text-sm font-semibold">
+            {order.type === "lensa"
+              ? "Lensa Saja"
+              : "Frame + Lensa"}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs text-slate-500">
+            Jenis Lensa
+          </p>
+
+          <p className="mt-1 text-sm font-semibold">
+            {order.lens || "-"}
+          </p>
+        </div>
       </div>
 
       {/* INFORMASI DATA LOKAL */}
@@ -638,7 +899,7 @@ function Detail({
             Catatan Revisi
           </div>
 
-          <p className="mt-2 whitespace-pre-wrap">
+          <p className="mt-2 whitespace-pre-wrap break-words">
             {revisionMessage}
           </p>
 
@@ -672,22 +933,20 @@ function Detail({
         </p>
 
         {rx ? (
-          <RxTable
-            rx={rx}
-            onChange={
-              canEditPrescription
-                ? (nextRx) => {
-                    setRx(nextRx);
+          <div className="overflow-x-auto">
+            <RxTable
+              rx={rx}
+              onChange={
+                canEditPrescription
+                  ? (nextRx) => {
+                      setRx(nextRx);
 
-                    setChecks([
-                      false,
-                      false,
-                      false,
-                    ]);
-                  }
-                : undefined
-            }
-          />
+                      resetChecks();
+                    }
+                  : undefined
+              }
+            />
+          </div>
         ) : (
           <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-700">
             Data ukuran resep belum tersedia.
@@ -850,6 +1109,35 @@ function Detail({
         )}
       </div>
 
+      {/* SPESIFIKASI FRAME */}
+
+      <FrameSpecifications order={order} />
+
+      {/* CATATAN PELANGGAN */}
+
+      <div className="rounded-xl border border-slate-200 p-4">
+        <div className="mb-2 flex items-center gap-2 text-[#186764]">
+          <Icon name="person" />
+
+          <h3 className="font-bold">
+            Catatan Pelanggan
+          </h3>
+        </div>
+
+        <p className="text-xs text-slate-500">
+          Informasi tambahan dari data pesanan
+          pelanggan, termasuk permintaan perakitan
+          apabila tersedia.
+        </p>
+
+        <div className="mt-3 rounded-lg bg-slate-50 p-3">
+          <p className="whitespace-pre-wrap break-words text-sm text-slate-700">
+            {order.customerNote?.trim() ||
+              "Tidak ada catatan pelanggan."}
+          </p>
+        </div>
+      </div>
+
       {/* PEMERIKSAAN DAN PERSETUJUAN */}
 
       {pending ? (
@@ -868,12 +1156,12 @@ function Detail({
             {CHECKS.map((check, i) => (
               <label
                 key={check}
-                className="flex cursor-pointer items-center gap-2 py-2 text-sm"
+                className="flex cursor-pointer items-start gap-2 py-2 text-sm"
               >
                 <input
                   type="checkbox"
-                  className="size-4 accent-[var(--admin-dark,#072f2e)]"
-                  checked={checks[i]}
+                  className="mt-0.5 size-4 shrink-0 accent-[var(--admin-dark,#072f2e)]"
+                  checked={checks[i] ?? false}
                   disabled={busy || !rx}
                   onChange={() =>
                     setChecks((previous) =>
@@ -887,26 +1175,56 @@ function Detail({
                 {check}
               </label>
             ))}
+
+            <div className="mt-3 border-t border-slate-100 pt-3">
+              <div className="mb-2 flex justify-between text-xs text-slate-500">
+                <span>Progress pemeriksaan</span>
+
+                <span>
+                  {checks.filter(Boolean).length}
+                  /{CHECKS.length}
+                </span>
+              </div>
+
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-[#186764] transition-all"
+                  style={{
+                    width: `${
+                      (checks.filter(Boolean).length /
+                        CHECKS.length) *
+                      100
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {withoutCatalogFrame && (
+              <p className="mt-3 text-xs text-slate-500">
+                Pemeriksaan tambahan ini tidak
+                menggantikan konfirmasi penerimaan
+                fisik frame oleh laboratorium.
+              </p>
+            )}
           </div>
 
           {/* CATATAN UNTUK LAB */}
 
-          <Field label="Catatan untuk Lab">
+          <Field label="Catatan Admin untuk Lab">
             <textarea
               className={input}
               rows={3}
               value={
                 isBackend
-                  ? order.adminNote ??
-                    order.note ??
-                    ""
+                  ? order.adminNote ?? ""
                   : note
               }
               readOnly={isBackend}
               disabled={busy}
               placeholder={
                 isBackend
-                  ? "Belum ada catatan."
+                  ? "Belum ada catatan admin."
                   : "Tambahkan catatan jika diperlukan..."
               }
               onChange={(e) =>
@@ -954,7 +1272,7 @@ function Detail({
               disabled={
                 busy ||
                 !canApprove ||
-                !checks.every(Boolean) ||
+                !allChecked ||
                 issues.length > 0 ||
                 !customer ||
                 !rx
@@ -971,6 +1289,20 @@ function Detail({
         </>
       ) : (
         <>
+          {/* CATATAN ADMIN */}
+
+          <div className="rounded-xl border border-slate-200 p-3">
+            <h3 className="text-sm font-semibold">
+              Catatan Admin untuk Lab
+            </h3>
+
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-600">
+              {isBackend
+                ? order.adminNote?.trim() || "-"
+                : order.note?.trim() || "-"}
+            </p>
+          </div>
+
           {/* PESANAN DI LAB */}
 
           {order.status === "sedang-dibuat" ? (
@@ -981,6 +1313,15 @@ function Detail({
                 Pesanan sedang dalam proses
                 pembuatan di laboratorium.
               </div>
+
+              {withoutCatalogFrame && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                  Jika menggunakan frame milik
+                  pelanggan, pastikan frame telah
+                  diterima dan diperiksa sebelum
+                  pengerjaan fisik dimulai.
+                </div>
+              )}
 
               <div className="flex flex-wrap justify-end gap-2">
                 <button
@@ -1053,7 +1394,7 @@ function Detail({
               onChange={(e) =>
                 setReason(e.target.value)
               }
-              placeholder="Contoh: foto resep buram atau ukuran lensa belum lengkap."
+              placeholder="Contoh: foto resep buram, ukuran lensa belum lengkap, atau spesifikasi frame perlu dikonfirmasi."
             />
           </Field>
 

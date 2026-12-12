@@ -1,3 +1,4 @@
+
 import { ORDER_TYPE } from "../data/adminData";
 
 import type {
@@ -35,6 +36,64 @@ function formatValue(
   const text = value?.trim();
 
   return text ? esc(text) : "-";
+}
+
+// ========================================
+// FORMAT UKURAN FRAME
+// ========================================
+
+function formatFrameSize(
+  value: number | null | undefined
+): string {
+  if (
+    value == null ||
+    !Number.isFinite(value) ||
+    value <= 0
+  ) {
+    return "-";
+  }
+
+  return `${value} mm`;
+}
+
+function formatFrameType(
+  type: string | null | undefined
+): string {
+  switch (type) {
+    case "full_rim":
+      return "Full Rim";
+
+    case "semi_rimless":
+      return "Semi Rimless";
+
+    case "rimless":
+      return "Rimless";
+
+    default:
+      return type?.trim() || "-";
+  }
+}
+
+function getFrameLabel(
+  order: Order
+): string {
+  if (order.frame?.trim()) {
+    return order.frame;
+  }
+
+  return order.type === "lensa"
+    ? "Tanpa Frame Katalog"
+    : "Frame belum tersedia";
+}
+
+function isWithoutCatalogFrame(
+  order: Order
+): boolean {
+  return (
+    order.type === "lensa" &&
+    !order.frameId &&
+    !order.frame?.trim()
+  );
 }
 
 // ========================================
@@ -162,6 +221,7 @@ export function printHTML(
           }
 
           @media print {
+
             html,
             body {
               margin: 0;
@@ -294,6 +354,147 @@ export const rxTableHTML = (rx: Rx) => {
 };
 
 // ========================================
+// TABEL SPESIFIKASI FRAME
+// ========================================
+
+function frameSpecificationsHTML(
+  order: Order
+): string {
+  const specifications = [
+    {
+      label: "Lebar Frame",
+      value: formatFrameSize(
+        order.frameSize?.width
+      ),
+    },
+    {
+      label: "Lebar Bridge",
+      value: formatFrameSize(
+        order.frameSize?.bridge
+      ),
+    },
+    {
+      label: "Tinggi Frame",
+      value: formatFrameSize(
+        order.frameSize?.height
+      ),
+    },
+    {
+      label: "Diameter Lensa",
+      value: formatFrameSize(
+        order.frameSize?.lensDiameter
+      ),
+    },
+    {
+      label: "Jenis Frame",
+      value: formatFrameType(
+        order.frameSize?.type
+      ),
+    },
+  ];
+
+  const hasSpecifications =
+    specifications.some(
+      (item) => item.value !== "-"
+    );
+
+  return `
+    <h3 class="section-title">
+      Spesifikasi Frame
+    </h3>
+
+    <table class="frame-table">
+
+      <thead>
+        <tr>
+          ${specifications
+            .map(
+              (item) =>
+                `<th>${esc(item.label)}</th>`
+            )
+            .join("")}
+        </tr>
+      </thead>
+
+      <tbody>
+        <tr>
+          ${specifications
+            .map(
+              (item) =>
+                `<td>${esc(item.value)}</td>`
+            )
+            .join("")}
+        </tr>
+      </tbody>
+
+    </table>
+
+    ${
+      !hasSpecifications
+        ? `
+          <p class="small-note">
+            Spesifikasi ukuran frame belum tersedia.
+            Lakukan pengukuran fisik jika diperlukan.
+          </p>
+        `
+        : ""
+    }
+
+    ${
+      isWithoutCatalogFrame(order)
+        ? `
+          <div class="warning-box">
+
+            <b>Perhatian: Tanpa Frame Katalog</b>
+
+            <p>
+              Konfirmasi kebutuhan perakitan.
+              Jika menggunakan frame milik pelanggan,
+              pastikan frame telah diterima, diukur,
+              dan diperiksa sebelum pengerjaan.
+            </p>
+
+          </div>
+        `
+        : ""
+    }
+  `;
+}
+
+// ========================================
+// LABEL STATUS PESANAN
+// ========================================
+
+const STATUS_LABELS: Record<
+  Order["status"],
+  string
+> = {
+  "menunggu-pembayaran":
+    "Menunggu Pembayaran",
+
+  "perlu-dicek":
+    "Perlu Dicek",
+
+  revisi:
+    "Butuh Revisi",
+
+  "sedang-dibuat":
+    "Sedang Dibuat",
+
+  siap:
+    "Siap Diambil",
+
+  dikirim:
+    "Dikirim",
+
+  selesai:
+    "Selesai",
+
+  dibatalkan:
+    "Dibatalkan",
+};
+
+// ========================================
 // CETAK SPK LABORATORIUM
 // ========================================
 
@@ -329,47 +530,28 @@ export function printSPK(
             ? "Input Manual"
             : "Tidak tersedia";
 
-      const statusLabels: Record<
-        Order["status"],
-        string
-      > = {
-        "menunggu-pembayaran":
-          "Menunggu Pembayaran",
-
-        "perlu-dicek":
-          "Perlu Dicek",
-
-        revisi:
-          "Butuh Revisi",
-
-        "sedang-dibuat":
-          "Sedang Dibuat",
-
-        siap:
-          "Siap Diambil",
-
-        dikirim:
-          "Dikirim",
-
-        selesai:
-          "Selesai",
-
-        dibatalkan:
-          "Dibatalkan",
-      };
-
       const status =
-        statusLabels[order.status] ??
+        STATUS_LABELS[order.status] ??
         order.status;
 
-      const notes =
-        order.note?.trim() || "-";
+      const customerNote =
+        order.customerNote?.trim() || "-";
+
+      const adminNote =
+        order.source === "backend"
+          ? order.adminNote?.trim() || "-"
+          : order.adminNote?.trim() ||
+            order.note?.trim() ||
+            "-";
 
       const revisionNote =
         order.revisionNote?.trim();
 
       const warnings =
         order.prescriptionWarnings ?? [];
+
+      const withoutCatalogFrame =
+        isWithoutCatalogFrame(order);
 
       return `
         <section class="spk-document">
@@ -477,7 +659,7 @@ export function printSPK(
 
               <span>Model Frame</span>
 
-              <b>${esc(order.frame || "-")}</b>
+              <b>${esc(getFrameLabel(order))}</b>
 
             </div>
 
@@ -509,6 +691,10 @@ export function printSPK(
               `
           }
 
+          <!-- SPESIFIKASI FRAME -->
+
+          ${frameSpecificationsHTML(order)}
+
           <!-- PERINGATAN RESEP -->
 
           ${
@@ -532,25 +718,45 @@ export function printSPK(
               : ""
           }
 
-          <!-- CATATAN LAB -->
+          <!-- CATATAN PELANGGAN DAN ADMIN -->
 
-          <div class="notes">
+          <h3 class="section-title">
+            Catatan Pesanan
+          </h3>
 
-            <b>Catatan untuk Laboratorium</b>
+          <div class="notes-grid">
 
-            <p>${esc(notes)}</p>
+            <div class="notes">
 
-            ${
-              revisionNote
-                ? `
+              <b>Catatan Pelanggan</b>
+
+              <p>${esc(customerNote)}</p>
+
+            </div>
+
+            <div class="notes">
+
+              <b>Catatan Admin untuk Lab</b>
+
+              <p>${esc(adminNote)}</p>
+
+            </div>
+
+          </div>
+
+          ${
+            revisionNote
+              ? `
+                <div class="revision-box">
+
                   <b>Catatan Revisi</b>
 
                   <p>${esc(revisionNote)}</p>
-                `
-                : ""
-            }
 
-          </div>
+                </div>
+              `
+              : ""
+          }
 
           <!-- CHECKLIST -->
 
@@ -559,6 +765,23 @@ export function printSPK(
           </h3>
 
           <div class="checklist">
+
+            ${
+              withoutCatalogFrame
+                ? `
+                  <div class="full-width">
+                    <span class="checkbox"></span>
+                    Konfirmasi kebutuhan perakitan
+                  </div>
+
+                  <div class="full-width">
+                    <span class="checkbox"></span>
+                    Periksa penerimaan dan kondisi
+                    frame pelanggan jika diperlukan
+                  </div>
+                `
+                : ""
+            }
 
             <div>
               <span class="checkbox"></span>
@@ -638,46 +861,51 @@ export function printSPK(
   const body = `
     <style>
 
+      @page {
+        size: A4 portrait;
+        margin: 10mm 12mm;
+      }
+
       .spk-document {
         width: 100%;
-        max-width: 182mm;
+        max-width: 186mm;
         margin: 0 auto;
-        font-size: 11px;
-        line-height: 1.4;
+        font-size: 10.5px;
+        line-height: 1.35;
       }
 
       /* HEADER */
 
       .spk-header {
         text-align: center;
-        padding-bottom: 10px;
+        padding-bottom: 6px;
         border-bottom: 2px solid #0f4c4a;
       }
 
       .spk-header h1 {
-        margin: 0 0 4px;
-        font-size: 23px;
+        margin: 0 0 2px;
+        font-size: 22px;
         color: #0f4c4a;
         letter-spacing: 1px;
       }
 
       .spk-header p {
-        margin: 2px 0;
-        font-size: 10px;
+        margin: 1px 0;
+        font-size: 9px;
         color: #475569;
       }
 
       .document-title {
-        margin: 14px 0 2px;
+        margin: 9px 0 2px;
         text-align: center;
         color: #0f4c4a;
-        font-size: 16px;
+        font-size: 15px;
       }
 
       .document-subtitle {
-        margin-bottom: 12px;
+        margin-bottom: 8px;
         text-align: center;
-        font-size: 10px;
+        font-size: 9px;
         color: #64748b;
       }
 
@@ -687,39 +915,39 @@ export function printSPK(
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
-        padding: 10px 12px;
+        gap: 10px;
+        padding: 7px 10px;
         background: #f1f5f9;
-        border-radius: 6px;
+        border-radius: 5px;
       }
 
       .order-banner span {
         display: block;
         color: #64748b;
-        font-size: 10px;
+        font-size: 9px;
       }
 
       .order-banner strong {
         display: block;
-        margin-top: 3px;
-        font-size: 14px;
+        margin-top: 2px;
+        font-size: 13px;
         color: #0f4c4a;
       }
 
       .lab-table {
         background: #0f4c4a;
         color: white;
-        padding: 8px 16px;
-        border-radius: 6px;
-        font-size: 12px;
+        padding: 6px 12px;
+        border-radius: 5px;
+        font-size: 11px;
         font-weight: bold;
       }
 
       /* INFORMASI PESANAN */
 
       .section-title {
-        margin: 12px 0 6px;
-        font-size: 12px;
+        margin: 9px 0 4px;
+        font-size: 11px;
         color: #0f4c4a;
       }
 
@@ -728,11 +956,11 @@ export function printSPK(
       }
 
       .info-table td {
-        padding: 3px 5px;
+        padding: 2px 4px;
         border: none;
         text-align: left;
         vertical-align: top;
-        font-size: 11px;
+        font-size: 10px;
       }
 
       .info-table td:first-child {
@@ -745,24 +973,25 @@ export function printSPK(
       .product-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 10px;
+        gap: 8px;
       }
 
       .product-box {
-        padding: 9px 12px;
+        min-width: 0;
+        padding: 6px 9px;
         border: 1px solid #cbd5e1;
-        border-radius: 6px;
+        border-radius: 5px;
       }
 
       .product-box span {
         display: block;
-        margin-bottom: 4px;
+        margin-bottom: 3px;
         color: #64748b;
-        font-size: 10px;
+        font-size: 9px;
       }
 
       .product-box b {
-        font-size: 11px;
+        font-size: 10.5px;
       }
 
       /* TABEL RESEP */
@@ -774,13 +1003,13 @@ export function printSPK(
       .rx-table th {
         background: #0f4c4a;
         color: white;
-        padding: 8px 5px;
-        font-size: 11px;
+        padding: 6px 4px;
+        font-size: 10px;
       }
 
       .rx-table td {
-        padding: 9px 5px;
-        font-size: 11px;
+        padding: 6px 4px;
+        font-size: 10px;
       }
 
       .rx-table tbody tr:nth-child(even) {
@@ -790,45 +1019,103 @@ export function printSPK(
       /* TOTAL PD */
 
       .pd-summary {
-        margin-top: 7px;
-        padding: 8px 10px;
+        margin-top: 5px;
+        padding: 6px 8px;
         background: #f1f5f9;
-        border-radius: 5px;
+        border-radius: 4px;
       }
 
       .pd-summary span {
-        margin-left: 12px;
-        font-size: 10px;
+        margin-left: 10px;
+        font-size: 9px;
         color: #64748b;
+      }
+
+      /* SPESIFIKASI FRAME */
+
+      .frame-table {
+        margin: 0;
+        table-layout: fixed;
+      }
+
+      .frame-table th {
+        background: #e8f3f0;
+        color: #0f4c4a;
+        font-size: 9px;
+        padding: 6px 3px;
+      }
+
+      .frame-table td {
+        font-size: 10px;
+        font-weight: bold;
+        padding: 7px 3px;
+      }
+
+      .small-note {
+        margin: 4px 0 0;
+        color: #64748b;
+        font-size: 9px;
       }
 
       /* PERINGATAN */
 
       .warning-box {
-        margin-top: 8px;
-        padding: 9px 12px;
+        margin-top: 6px;
+        padding: 6px 9px;
         background: #fffbeb;
         border: 1px solid #fde68a;
-        border-radius: 6px;
+        border-radius: 5px;
         color: #92400e;
+        font-size: 10px;
+      }
+
+      .warning-box p {
+        margin: 3px 0 0;
       }
 
       .warning-box ul {
-        margin: 5px 0 0;
-        padding-left: 18px;
+        margin: 4px 0 0;
+        padding-left: 16px;
       }
 
       /* CATATAN */
 
+      .notes-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
       .notes {
-        margin-top: 10px;
-        padding: 9px 12px;
+        min-width: 0;
+        padding: 6px 9px;
         border: 1px solid #cbd5e1;
-        border-radius: 6px;
+        border-radius: 5px;
+      }
+
+      .notes b {
+        color: #0f4c4a;
+        font-size: 10px;
       }
 
       .notes p {
-        margin: 4px 0;
+        margin: 3px 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 10px;
+      }
+
+      .revision-box {
+        margin-top: 6px;
+        padding: 6px 9px;
+        border: 1px solid #fecaca;
+        background: #fef2f2;
+        color: #991b1b;
+        border-radius: 5px;
+      }
+
+      .revision-box p {
+        margin: 3px 0;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
       }
@@ -838,23 +1125,29 @@ export function printSPK(
       .checklist {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        padding: 10px;
+        gap: 5px 10px;
+        padding: 7px 9px;
         border: 1px solid #cbd5e1;
-        border-radius: 6px;
+        border-radius: 5px;
       }
 
       .checklist > div {
         display: flex;
-        align-items: center;
-        gap: 8px;
+        align-items: flex-start;
+        gap: 7px;
+        font-size: 10px;
+      }
+
+      .checklist .full-width {
+        grid-column: 1 / -1;
       }
 
       .checkbox {
         display: inline-block;
-        width: 12px;
-        height: 12px;
+        width: 11px;
+        height: 11px;
         flex-shrink: 0;
+        margin-top: 1px;
         border: 1px solid #475569;
         border-radius: 2px;
       }
@@ -864,8 +1157,8 @@ export function printSPK(
       .signature-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 30px;
-        margin-top: 18px;
+        gap: 25px;
+        margin-top: 12px;
       }
 
       .signature {
@@ -873,31 +1166,37 @@ export function printSPK(
       }
 
       .signature-space {
-        height: 32px;
+        height: 30px;
       }
 
       .signature-line {
-        max-width: 160px;
+        max-width: 155px;
         margin: 0 auto;
-        padding-top: 4px;
+        padding-top: 3px;
         border-top: 1px solid #475569;
-        font-size: 10px;
+        font-size: 9px;
       }
 
       /* FOOTER */
 
       .document-footer {
-        margin-top: 14px;
-        padding-top: 7px;
+        margin-top: 10px;
+        padding-top: 5px;
         border-top: 1px solid #cbd5e1;
         text-align: center;
-        font-size: 9px;
+        font-size: 8.5px;
         color: #64748b;
       }
 
       /* PENGATURAN HALAMAN CETAK */
 
       @media print {
+
+        html,
+        body {
+          margin: 0 !important;
+          padding: 0 !important;
+        }
 
         .spk-document + .spk-document {
           break-before: page;
@@ -910,11 +1209,17 @@ export function printSPK(
         .product-grid,
         .rx-table,
         .pd-summary,
+        .frame-table,
         .checklist,
         .signature-grid,
         .document-footer {
           break-inside: avoid;
           page-break-inside: avoid;
+        }
+
+        .section-title {
+          break-after: avoid;
+          page-break-after: avoid;
         }
 
       }

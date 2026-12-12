@@ -1,387 +1,396 @@
 import {
-  parseOrder,
-  type OrderRecord,
-  type OrderStatus as BackendOrderStatus,
+    parseOrder,
+    type OrderRecord,
+    type OrderStatus as BackendOrderStatus,
 } from "@/features/orders/services/orderService";
 
 import type {
-  Rx,
-  OrderType,
-  OrderStatus,
-  BackendAdminStage,
-  Customer,
-  Order,
-  LabProgress,
+    Rx,
+    OrderType,
+    OrderStatus,
+    BackendAdminStage,
+    Customer,
+    Order,
+    LabProgress,
 } from "../types/admin";
 
 // STATUS UMUM BACKEND
 export const BACKEND_TO_ADMIN_STATUS: Record<
-  BackendOrderStatus,
-  OrderStatus
+    BackendOrderStatus,
+    OrderStatus
 > = {
-  PENDING_PAYMENT: "menunggu-pembayaran",
-  PRESCRIPTION_REVIEW: "perlu-dicek",
-  PROCESSING: "sedang-dibuat",
-  SHIPPED: "dikirim",
-  COMPLETED: "selesai",
-  CANCELLED: "dibatalkan",
+    PENDING_PAYMENT: "menunggu-pembayaran",
+    PRESCRIPTION_REVIEW: "perlu-dicek",
+    PROCESSING: "sedang-dibuat",
+    SHIPPED: "dikirim",
+    COMPLETED: "selesai",
+    CANCELLED: "dibatalkan",
 };
 
 export const ADMIN_TO_BACKEND_STATUS: Partial<
-  Record<OrderStatus, BackendOrderStatus>
+    Record<OrderStatus, BackendOrderStatus>
 > = {
-  "menunggu-pembayaran": "PENDING_PAYMENT",
-  "perlu-dicek": "PRESCRIPTION_REVIEW",
-  "sedang-dibuat": "PROCESSING",
-  dikirim: "SHIPPED",
-  selesai: "COMPLETED",
-  dibatalkan: "CANCELLED",
+    "menunggu-pembayaran": "PENDING_PAYMENT",
+    "perlu-dicek": "PRESCRIPTION_REVIEW",
+    "sedang-dibuat": "PROCESSING",
+    dikirim: "SHIPPED",
+    selesai: "COMPLETED",
+    dibatalkan: "CANCELLED",
 };
 
 // STAGE KHUSUS ADMIN
 export const BACKEND_STAGE_TO_ADMIN_STATUS: Record<
-  BackendAdminStage,
-  OrderStatus
+    BackendAdminStage,
+    OrderStatus
 > = {
-  "menunggu-bayar": "menunggu-pembayaran",
-  "perlu-dicek": "perlu-dicek",
-  revisi: "revisi",
-  "sedang-dibuat": "sedang-dibuat",
-  siap: "siap",
-  dikirim: "dikirim",
-  selesai: "selesai",
-  dibatalkan: "dibatalkan",
+    "menunggu-bayar": "menunggu-pembayaran",
+    "perlu-dicek": "perlu-dicek",
+    revisi: "revisi",
+    "sedang-dibuat": "sedang-dibuat",
+    siap: "siap",
+    dikirim: "dikirim",
+    selesai: "selesai",
+    dibatalkan: "dibatalkan",
 };
 
 export const ADMIN_STATUS_TO_BACKEND_STAGE: Record<
-  OrderStatus,
-  BackendAdminStage
+    OrderStatus,
+    BackendAdminStage
 > = {
-  "menunggu-pembayaran": "menunggu-bayar",
-  "perlu-dicek": "perlu-dicek",
-  revisi: "revisi",
-  "sedang-dibuat": "sedang-dibuat",
-  siap: "siap",
-  dikirim: "dikirim",
-  selesai: "selesai",
-  dibatalkan: "dibatalkan",
+    "menunggu-pembayaran": "menunggu-bayar",
+    "perlu-dicek": "perlu-dicek",
+    revisi: "revisi",
+    "sedang-dibuat": "sedang-dibuat",
+    siap: "siap",
+    dikirim: "dikirim",
+    selesai: "selesai",
+    dibatalkan: "dibatalkan",
 };
 
 export const BACKEND_STATUS_LABELS: Record<
-  BackendOrderStatus,
-  string
+    BackendOrderStatus,
+    string
 > = {
-  PENDING_PAYMENT: "Menunggu Pembayaran",
-  PRESCRIPTION_REVIEW: "Perlu Dicek",
-  PROCESSING: "Sedang Dibuat",
-  SHIPPED: "Dikirim",
-  COMPLETED: "Selesai",
-  CANCELLED: "Dibatalkan",
+    PENDING_PAYMENT: "Menunggu Pembayaran",
+    PRESCRIPTION_REVIEW: "Perlu Dicek",
+    PROCESSING: "Sedang Dibuat",
+    SHIPPED: "Dikirim",
+    COMPLETED: "Selesai",
+    CANCELLED: "Dibatalkan",
 };
 
 // STRUKTUR PESANAN KHUSUS ADMIN
 export interface AdminOrderRecord extends OrderRecord {
-  stage: BackendAdminStage;
+    stage: BackendAdminStage;
 
-  nextStages: BackendAdminStage[];
+    nextStages: BackendAdminStage[];
 
-  customer: {
-    id: string;
-    name: string | null;
-    phone: string | null;
-    email: string | null;
-  } | null;
+    customer: {
+        id: string;
+        name: string | null;
+        phone: string | null;
+        email: string | null;
+    } | null;
 
-  doctor: string | null;
+    doctor: string | null;
 
-  adminNote: string | null;
+    adminNote: string | null;
 
-  revisionNote: string | null;
+    revisionNote: string | null;
 
-  lab: LabProgress;
+    lab: LabProgress;
 
-  readyAt: string | null;
+    readyAt: string | null;
 }
 
 // HELPER VALIDASI
 function isRecord(
-  value: unknown
+    value: unknown
 ): value is Record<string, unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value)
-  );
+    return (
+        typeof value === "object" &&
+        value !== null &&
+        !Array.isArray(value)
+    );
 }
 
 function isBackendStage(
-  value: unknown
+    value: unknown
 ): value is BackendAdminStage {
-  return (
-    typeof value === "string" &&
-    Object.prototype.hasOwnProperty.call(
-      BACKEND_STAGE_TO_ADMIN_STATUS,
-      value
-    )
-  );
+    return (
+        typeof value === "string" &&
+        Object.prototype.hasOwnProperty.call(
+            BACKEND_STAGE_TO_ADMIN_STATUS,
+            value
+        )
+    );
 }
 
 function nullableText(
-  value: unknown
+    value: unknown
 ): string | null {
-  return typeof value === "string"
-    ? value
-    : null;
+    return typeof value === "string"
+        ? value
+        : null;
 }
 
 function toText(
-  value: number | null | undefined
+    value: number | null | undefined
 ): string {
-  return value == null ? "" : String(value);
+    return value == null ? "" : String(value);
 }
 
 // VALIDASI DATA PELANGGAN
 function parseCustomer(
-  value: unknown
+    value: unknown
 ): AdminOrderRecord["customer"] {
-  if (value == null) return null;
+    if (value == null) return null;
 
-  if (
-    !isRecord(value) ||
-    typeof value.id !== "string"
-  ) {
-    throw new Error(
-      "Format pelanggan dari backend tidak valid."
-    );
-  }
+    if (
+        !isRecord(value) ||
+        typeof value.id !== "string"
+    ) {
+        throw new Error(
+            "Format pelanggan dari backend tidak valid."
+        );
+    }
 
-  return {
-    id: value.id,
-    name: nullableText(value.name),
-    phone: nullableText(value.phone),
-    email: nullableText(value.email),
-  };
+    return {
+        id: value.id,
+        name: nullableText(value.name),
+        phone: nullableText(value.phone),
+        email: nullableText(value.email),
+    };
 }
 
 // VALIDASI PROGRES LAB
 function parseLab(
-  value: unknown
+    value: unknown
 ): LabProgress {
-  if (
-    !isRecord(value) ||
-    (value.table !== 1 && value.table !== 2) ||
-    typeof value.step !== "number" ||
-    !Number.isInteger(value.step) ||
-    value.step < 0 ||
-    value.step > 4 ||
-    !Array.isArray(value.qc) ||
-    value.qc.length !== 4 ||
-    !value.qc.every(
-      (item) => typeof item === "boolean"
-    )
-  ) {
-    throw new Error(
-      "Format progres laboratorium tidak valid."
-    );
-  }
+    if (
+        !isRecord(value) ||
+        (value.table !== 1 && value.table !== 2) ||
+        typeof value.step !== "number" ||
+        !Number.isInteger(value.step) ||
+        value.step < 0 ||
+        value.step > 4 ||
+        !Array.isArray(value.qc) ||
+        value.qc.length !== 4 ||
+        !value.qc.every(
+            (item) => typeof item === "boolean"
+        )
+    ) {
+        throw new Error(
+            "Format progres laboratorium tidak valid."
+        );
+    }
 
-  return {
-    table: value.table,
-    step: value.step,
-    qc: [...value.qc],
-  };
+    return {
+        table: value.table,
+        step: value.step,
+        qc: [...value.qc],
+    };
 }
 
 // PARSER PESANAN ADMIN
 export function parseAdminOrder(
-  value: unknown
+    value: unknown
 ): AdminOrderRecord {
-  if (!isRecord(value)) {
-    throw new Error(
-      "Format pesanan admin tidak valid."
-    );
-  }
+    if (!isRecord(value)) {
+        throw new Error(
+            "Format pesanan admin tidak valid."
+        );
+    }
 
-  // Menggunakan parser pesanan umum
-  // yang sudah tersedia pada orderService.
-  const baseOrder = parseOrder(value);
+    // Menggunakan parser pesanan umum
+    // yang sudah tersedia pada orderService.
+    const baseOrder = parseOrder(value);
 
-  if (!isBackendStage(value.stage)) {
-    throw new Error(
-      "Stage pesanan dari backend tidak dikenali."
-    );
-  }
+    if (!isBackendStage(value.stage)) {
+        throw new Error(
+            "Stage pesanan dari backend tidak dikenali."
+        );
+    }
 
-  if (
-    !Array.isArray(value.nextStages) ||
-    !value.nextStages.every(isBackendStage)
-  ) {
-    throw new Error(
-      "Pilihan stage pesanan tidak valid."
-    );
-  }
+    if (
+        !Array.isArray(value.nextStages) ||
+        !value.nextStages.every(isBackendStage)
+    ) {
+        throw new Error(
+            "Pilihan stage pesanan tidak valid."
+        );
+    }
 
-  return {
-    ...baseOrder,
+    return {
+        ...baseOrder,
 
-    stage: value.stage,
+        stage: value.stage,
 
-    nextStages: value.nextStages,
+        nextStages: value.nextStages,
 
-    customer: parseCustomer(value.customer),
+        customer: parseCustomer(value.customer),
 
-    doctor: nullableText(value.doctor),
+        doctor: nullableText(value.doctor),
 
-    adminNote: nullableText(value.adminNote),
+        adminNote: nullableText(value.adminNote),
 
-    revisionNote: nullableText(
-      value.revisionNote
-    ),
+        revisionNote: nullableText(
+            value.revisionNote
+        ),
 
-    lab: parseLab(value.lab),
+        lab: parseLab(value.lab),
 
-    readyAt: nullableText(value.readyAt),
-  };
+        readyAt: nullableText(value.readyAt),
+    };
 }
 
 // KONVERSI RESEP
 export function mapPrescription(
-  order: OrderRecord
+    order: OrderRecord
 ): Rx {
-  const { prescription, pd } = order;
+    const { prescription, pd } = order;
 
-  const hasSeparatePD =
-    pd.right != null &&
-    pd.left != null;
+    const hasSeparatePD =
+        pd.right != null &&
+        pd.left != null;
 
-  return {
-    od: {
-      sph: toText(prescription.od.sph),
-      cyl: toText(prescription.od.cyl),
-      axis: toText(prescription.od.axis),
-      add: toText(prescription.od.add),
-      pd: toText(pd.right),
-    },
+    return {
+        od: {
+            sph: toText(prescription.od.sph),
+            cyl: toText(prescription.od.cyl),
+            axis: toText(prescription.od.axis),
+            add: toText(prescription.od.add),
+            pd: toText(pd.right),
+        },
 
-    os: {
-      sph: toText(prescription.os.sph),
-      cyl: toText(prescription.os.cyl),
-      axis: toText(prescription.os.axis),
-      add: toText(prescription.os.add),
-      pd: toText(pd.left),
-    },
+        os: {
+            sph: toText(prescription.os.sph),
+            cyl: toText(prescription.os.cyl),
+            axis: toText(prescription.os.axis),
+            add: toText(prescription.os.add),
+            pd: toText(pd.left),
+        },
 
-    pdMode:
-      !hasSeparatePD && pd.total != null
-        ? "total"
-        : "separate",
+        pdMode:
+            !hasSeparatePD && pd.total != null
+                ? "total"
+                : "separate",
 
-    pdTotal: toText(pd.total),
-  };
+        pdTotal: toText(pd.total),
+    };
 }
 
 // KONVERSI TIPE PESANAN
 export function mapOrderType(
-  type: OrderRecord["type"]
+    type: OrderRecord["type"]
 ): OrderType {
-  return type === "LENS_ONLY"
-    ? "lensa"
-    : "frame-lensa";
+    return type === "LENS_ONLY"
+        ? "lensa"
+        : "frame-lensa";
 }
 
 // KONVERSI PELANGGAN PESANAN
 export function mapBackendCustomer(
-  order: AdminOrderRecord
+    order: AdminOrderRecord
 ): Customer {
-  return {
-    id:
-      order.customer?.id ??
-      `unknown-${order.id}`,
+    return {
+        id:
+            order.customer?.id ??
+            `unknown-${order.id}`,
 
-    name:
-      order.customer?.name?.trim() ||
-      "Nama pelanggan belum tersedia",
+        name:
+            order.customer?.name?.trim() ||
+            "Nama pelanggan belum tersedia",
 
-    phone: order.customer?.phone ?? "",
+        phone: order.customer?.phone ?? "",
 
-    email: order.customer?.email ?? null,
-  };
+        email: order.customer?.email ?? null,
+    };
 }
 
 // KONVERSI PESANAN BACKEND KE ADMIN
 export function mapBackendOrder(
-  order: AdminOrderRecord
+    order: AdminOrderRecord
 ): Order {
-  const customer = mapBackendCustomer(order);
+    const customer = mapBackendCustomer(order);
 
-  return {
-    id: order.code,
+    return {
+        id: order.code,
 
-    backendId: order.id,
+        backendId: order.id,
 
-    backendStatus: order.status,
+        backendStatus: order.status,
 
-    backendStage: order.stage,
+        backendStage: order.stage,
 
-    nextStages: order.nextStages.map(
-      (stage) =>
-        BACKEND_STAGE_TO_ADMIN_STATUS[stage]
-    ),
+        nextStages: order.nextStages.map(
+            (stage) =>
+                BACKEND_STAGE_TO_ADMIN_STATUS[stage]
+        ),
 
-    source: "backend",
+        source: "backend",
 
-    createdAt: order.createdAt,
+        createdAt: order.createdAt,
 
-    customerId: customer.id,
+        customerId: customer.id,
 
-    type: mapOrderType(order.type),
+        type: mapOrderType(order.type),
 
-    frameId: order.frame?.id,
+        frameId: order.frame?.id,
 
-    frame: order.frame?.name ?? "",
+        frame: order.frame?.name ?? "",
 
-    lensId: order.lens.id,
+        frameSize: {
+            width: order.frameSize.width,
+            bridge: order.frameSize.bridge,
+            height: order.frameSize.height,
+            type: order.frameSize.type,
+            lensDiameter: order.frameSize.lensDiameter,
+        },
 
-    lens: order.lens.name,
+        lensId: order.lens.id,
 
-    total: order.price.total,
+        lens: order.lens.name,
 
-    status:
-      BACKEND_STAGE_TO_ADMIN_STATUS[
-        order.stage
-      ],
+        total: order.price.total,
 
-    rx: mapPrescription(order),
+        status:
+            BACKEND_STAGE_TO_ADMIN_STATUS[
+            order.stage
+            ],
 
-    doctor: order.doctor ?? "",
+        rx: mapPrescription(order),
 
-    note:
-      order.adminNote ??
-      order.notes ??
-      "",
+        doctor: order.doctor ?? "",
 
-    adminNote: order.adminNote ?? "",
+        note:
+            order.adminNote ??
+            order.notes ??
+            "",
 
-    revisionNote: order.revisionNote ?? "",
+        adminNote: order.adminNote ?? "",
 
-    paidAt: order.paidAt,
+        customerNote: order.notes ?? "",
+        revisionNote: order.revisionNote ?? "",
 
-    readyAt: order.readyAt,
+        paidAt: order.paidAt,
 
-    prescriptionSource:
-      order.prescriptionSource,
+        readyAt: order.readyAt,
 
-    prescriptionWarnings:
-      order.prescriptionWarnings,
+        prescriptionSource:
+            order.prescriptionSource,
 
-    lab: {
-      table: order.lab.table,
-      step: order.lab.step,
-      qc: [...order.lab.qc],
-    },
-  };
+        prescriptionWarnings:
+            order.prescriptionWarnings,
+
+        lab: {
+            table: order.lab.table,
+            step: order.lab.step,
+            qc: [...order.lab.qc],
+        },
+    };
 }
 
 export type MappedBackendOrder = ReturnType<
-  typeof mapBackendOrder
+    typeof mapBackendOrder
 >;

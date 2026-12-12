@@ -76,6 +76,16 @@ export interface Order {
   frameId?: string;
   lensId?: string;
 
+  frameSize?: {
+    width: number | null;
+    bridge: number | null;
+    height: number | null;
+    type: "full_rim" | "semi_rimless" | "rimless" | null;
+    lensDiameter: number | null;
+  };
+
+  customerNote?: string;
+
   total: number;
   status: OrderStatus;
 

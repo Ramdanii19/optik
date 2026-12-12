@@ -42,6 +42,14 @@ import PeriodFilter, {
   type PeriodValue,
 } from "./PeriodFilter";
 
+function frameTypeLabel(type: NonNullable<Order["frameSize"]>["type"]) {
+  return type === "full_rim" ? "Full Rim" : type === "semi_rimless" ? "Semi Rimless" : type === "rimless" ? "Rimless" : "-";
+}
+
+function frameMeasure(value: number | null | undefined) {
+  return value == null ? "-" : `${value} mm`;
+}
+
 export default function AdminOrders() {
   const {
     orders,
@@ -357,6 +365,13 @@ export default function AdminOrders() {
           "WhatsApp",
           "Tipe",
           "Frame",
+          "Lebar Frame",
+          "Bridge",
+          "Tinggi Frame",
+          "Diameter Lensa",
+          "Jenis Frame",
+          "Catatan Pelanggan",
+          "Catatan Admin",
           "Lensa",
           "Status",
           "Total",
@@ -370,6 +385,13 @@ export default function AdminOrders() {
           customer(o.customerId).phone,
           ORDER_TYPE[o.type],
           o.frame || "-",
+          o.frameSize?.width ?? "-",
+          o.frameSize?.bridge ?? "-",
+          o.frameSize?.height ?? "-",
+          o.frameSize?.lensDiameter ?? "-",
+          frameTypeLabel(o.frameSize?.type ?? null),
+          o.customerNote || "-",
+          o.adminNote || "-",
           o.lens || "-",
           STATUS[o.status].label,
           o.total,
@@ -911,6 +933,33 @@ export default function AdminOrders() {
             {rupiah(detail.total)}
           </p>
 
+          {/* Spesifikasi frame */}
+          <section className="rounded-xl border border-slate-200 p-3 text-sm">
+            <b>Spesifikasi Frame</b>
+            <p className="mt-2 text-slate-600">
+              {detail.frame || (detail.type === "lensa" ? "Lensa saja / tanpa frame katalog" : "Frame belum tersedia")}
+            </p>
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+              {[
+                ["Lebar frame", frameMeasure(detail.frameSize?.width)],
+                ["Bridge", frameMeasure(detail.frameSize?.bridge)],
+                ["Tinggi frame", frameMeasure(detail.frameSize?.height)],
+                ["Diameter lensa", frameMeasure(detail.frameSize?.lensDiameter)],
+                ["Jenis frame", frameTypeLabel(detail.frameSize?.type ?? null)],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-lg bg-slate-50 p-2">
+                  <dt className="text-xs text-slate-500">{label}</dt>
+                  <dd className="mt-1 font-medium">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {detail.type === "lensa" && (
+              <p className="mt-3 text-xs text-amber-700">
+                Jika menggunakan frame pelanggan, pastikan frame telah diterima dan diperiksa sebelum perakitan. Status penerimaan belum tersedia pada sistem.
+              </p>
+            )}
+          </section>
+
           {/* Resep */}
           {detail.rx ? (
             <RxTable rx={detail.rx} />
@@ -956,9 +1005,20 @@ export default function AdminOrders() {
           </p>
 
           {/* Catatan */}
-          <p className="text-sm">
-            Catatan: {detail.note || "-"}
-          </p>
+          {detail.source === "backend" ? (
+            <div className="space-y-2 text-sm">
+              <div className="rounded-lg bg-slate-50 p-3">
+                <b>Catatan Pelanggan</b>
+                <p className="mt-1 whitespace-pre-wrap break-words">{detail.customerNote || "-"}</p>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-3">
+                <b>Catatan Admin</b>
+                <p className="mt-1 whitespace-pre-wrap break-words">{detail.adminNote || "-"}</p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm">Catatan: {detail.note || "-"}</p>
+          )}
 
           {/* Catatan revisi */}
           {detail.revisionNote && (

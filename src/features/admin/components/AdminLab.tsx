@@ -1,16 +1,12 @@
+
 "use client";
 
 import Link from "next/link";
-
 import {
   useRouter,
   useSearchParams,
 } from "next/navigation";
-
-import {
-  useRef,
-  useState,
-} from "react";
+import { useRef, useState } from "react";
 
 import { useAdmin } from "../context/AdminContext";
 
@@ -21,6 +17,7 @@ import {
 
 import type {
   LabProgress,
+  Order,
 } from "../types/admin";
 
 import { printSPK } from "../utils/printSPK";
@@ -35,6 +32,170 @@ import {
   card,
   input,
 } from "./AdminUI";
+
+// ========================================
+// HELPER FRAME
+// ========================================
+
+function formatFrameSize(
+  value: number | null | undefined
+): string {
+  if (
+    value == null ||
+    !Number.isFinite(value) ||
+    value <= 0
+  ) {
+    return "-";
+  }
+
+  return `${value} mm`;
+}
+
+function formatFrameType(
+  type: string | null | undefined
+): string {
+  switch (type) {
+    case "full_rim":
+      return "Full Rim";
+
+    case "semi_rimless":
+      return "Semi Rimless";
+
+    case "rimless":
+      return "Rimless";
+
+    default:
+      return type?.trim() || "-";
+  }
+}
+
+function getFrameLabel(order: Order): string {
+  if (order.frame?.trim()) {
+    return order.frame;
+  }
+
+  return order.type === "lensa"
+    ? "Tanpa Frame Katalog"
+    : "Frame belum tersedia";
+}
+
+function isWithoutCatalogFrame(
+  order: Order
+): boolean {
+  return (
+    order.type === "lensa" &&
+    !order.frameId &&
+    !order.frame?.trim()
+  );
+}
+
+// ========================================
+// SPESIFIKASI FRAME
+// ========================================
+
+function FrameSpecifications({
+  order,
+}: {
+  order: Order;
+}) {
+  const specifications = [
+    {
+      label: "Lebar Frame",
+      value: formatFrameSize(
+        order.frameSize?.width
+      ),
+    },
+    {
+      label: "Lebar Bridge",
+      value: formatFrameSize(
+        order.frameSize?.bridge
+      ),
+    },
+    {
+      label: "Tinggi Frame",
+      value: formatFrameSize(
+        order.frameSize?.height
+      ),
+    },
+    {
+      label: "Diameter Lensa",
+      value: formatFrameSize(
+        order.frameSize?.lensDiameter
+      ),
+    },
+    {
+      label: "Jenis Frame",
+      value: formatFrameType(
+        order.frameSize?.type
+      ),
+    },
+  ];
+
+  const hasSpecifications =
+    specifications.some(
+      (item) => item.value !== "-"
+    );
+
+  return (
+    <div className="rounded-xl border border-slate-200 p-4">
+      <div className="mb-4 flex items-center gap-3">
+        <div className="flex size-10 items-center justify-center rounded-lg bg-teal-50 text-[#186764]">
+          <Icon name="eyeglasses" />
+        </div>
+
+        <div>
+          <h3 className="font-bold text-[#072f2e]">
+            Spesifikasi Frame
+          </h3>
+
+          <p className="text-xs text-slate-500">
+            Informasi ukuran frame untuk
+            pemotongan dan pemasangan lensa.
+          </p>
+        </div>
+      </div>
+
+      <div className="mb-3 rounded-lg bg-[#f0f7f5] p-3">
+        <p className="text-xs text-slate-500">
+          Frame Pesanan
+        </p>
+
+        <p className="mt-1 text-sm font-semibold text-[#072f2e]">
+          {getFrameLabel(order)}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        {specifications.map((item) => (
+          <div
+            key={item.label}
+            className="rounded-lg bg-slate-50 p-3"
+          >
+            <p className="text-xs text-slate-500">
+              {item.label}
+            </p>
+
+            <p className="mt-1 text-sm font-semibold text-slate-800">
+              {item.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {!hasSpecifications && (
+        <p className="mt-3 text-xs text-slate-500">
+          Spesifikasi ukuran frame belum tersedia
+          pada data pesanan. Lakukan pengukuran
+          fisik apabila diperlukan.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ========================================
+// HALAMAN LABORATORIUM
+// ========================================
 
 export default function AdminLab() {
   const {
@@ -68,6 +229,9 @@ export default function AdminLab() {
   const [processing, setProcessing] =
     useState(false);
 
+  const [frameConfirmed, setFrameConfirmed] =
+    useState<Record<string, boolean>>({});
+
   const actionLock = useRef(false);
 
   const busy =
@@ -97,7 +261,15 @@ export default function AdminLab() {
         table === "0" ||
         o.lab.table === Number(table)
       ) &&
-      `${o.id} ${nameOf(o.customerId)} ${o.frame} ${o.lens}`
+      [
+        o.id,
+        nameOf(o.customerId),
+        getFrameLabel(o),
+        o.lens,
+        o.customerNote ?? "",
+        formatFrameType(o.frameSize?.type),
+      ]
+        .join(" ")
         .toLowerCase()
         .includes(q)
   );
@@ -105,6 +277,29 @@ export default function AdminLab() {
   const active =
     list.find((o) => o.id === id) ??
     list[0];
+
+  const withoutCatalogFrame = Boolean(
+    active &&
+    isWithoutCatalogFrame(active)
+  );
+
+  const frameConfirmationKey = active
+    ? JSON.stringify([
+        active.id,
+        active.frameSize,
+        active.customerNote,
+        active.rx,
+      ])
+    : "";
+
+  const physicalFrameConfirmed = Boolean(
+    active &&
+    frameConfirmed[frameConfirmationKey]
+  );
+
+  const canWorkWithFrame =
+    !withoutCatalogFrame ||
+    physicalFrameConfirmed;
 
   // ========================================
   // PILIH PESANAN
@@ -153,6 +348,32 @@ export default function AdminLab() {
       return;
     }
 
+    if (
+      (
+        patch.step !== undefined ||
+        patch.qc !== undefined
+      ) &&
+      !active.rx
+    ) {
+      notify(
+        "Data resep belum tersedia."
+      );
+      return;
+    }
+
+    if (
+      (
+        patch.step !== undefined ||
+        patch.qc !== undefined
+      ) &&
+      !canWorkWithFrame
+    ) {
+      notify(
+        "Konfirmasi kebutuhan dan kondisi frame sebelum melanjutkan pengerjaan."
+      );
+      return;
+    }
+
     const nextLab: LabProgress = {
       table: active.lab.table,
       step: active.lab.step,
@@ -161,6 +382,7 @@ export default function AdminLab() {
     };
 
     // Validasi meja.
+
     if (
       nextLab.table !== 1 &&
       nextLab.table !== 2
@@ -170,6 +392,7 @@ export default function AdminLab() {
     }
 
     // Validasi tahapan.
+
     if (
       !Number.isInteger(nextLab.step) ||
       nextLab.step < 0 ||
@@ -181,7 +404,20 @@ export default function AdminLab() {
       return;
     }
 
+    // Tahapan tidak boleh dilompati.
+
+    if (
+      nextLab.step >
+      active.lab.step + 1
+    ) {
+      notify(
+        "Selesaikan tahapan secara berurutan."
+      );
+      return;
+    }
+
     // Validasi checklist QC.
+
     if (
       nextLab.qc.length !== QC_ITEMS.length ||
       !nextLab.qc.every(
@@ -194,8 +430,19 @@ export default function AdminLab() {
       return;
     }
 
-    // Jika tahapan pengerjaan dikembalikan,
+    if (
+      patch.qc !== undefined &&
+      nextLab.step < LAB_STEPS.length
+    ) {
+      notify(
+        "Selesaikan tahapan pengerjaan sebelum mengisi Quality Control."
+      );
+      return;
+    }
+
+    // Jika tahapan dikembalikan,
     // checklist QC harus diperiksa ulang.
+
     if (
       nextLab.step < active.lab.step
     ) {
@@ -217,8 +464,8 @@ export default function AdminLab() {
 
       if (!success) return;
 
-      // Apabila meja berubah dan filter meja
-      // sedang aktif, ikuti meja yang baru.
+      // Ikuti meja baru jika filter meja aktif.
+
       if (
         patch.table !== undefined &&
         table !== "0"
@@ -251,6 +498,7 @@ export default function AdminLab() {
 
   const ready = Boolean(
     active &&
+    active.rx &&
     active.lab.step === LAB_STEPS.length &&
     active.lab.qc.length === QC_ITEMS.length &&
     active.lab.qc.every(Boolean)
@@ -259,6 +507,7 @@ export default function AdminLab() {
   const canMarkReady = Boolean(
     active &&
     ready &&
+    canWorkWithFrame &&
     canChangeStatus(active, "siap")
   );
 
@@ -272,6 +521,20 @@ export default function AdminLab() {
       busy ||
       actionLock.current
     ) {
+      return;
+    }
+
+    if (!active.rx) {
+      notify(
+        "Data resep belum tersedia."
+      );
+      return;
+    }
+
+    if (!canWorkWithFrame) {
+      notify(
+        "Konfirmasi pemeriksaan frame terlebih dahulu."
+      );
       return;
     }
 
@@ -303,6 +566,14 @@ export default function AdminLab() {
       );
 
       if (!success) return;
+
+      setFrameConfirmed((previous) => {
+        const next = { ...previous };
+
+        delete next[frameConfirmationKey];
+
+        return next;
+      });
 
       notify(
         active.source === "backend"
@@ -418,7 +689,7 @@ export default function AdminLab() {
     <>
       <PageHeader
         title="Proses Pembuatan Kacamata"
-        desc="Klik tahap untuk memperbarui progres pengerjaan."
+        desc="Kelola spesifikasi frame, progres pengerjaan, dan pemeriksaan mutu kacamata."
       >
         <button
           type="button"
@@ -551,13 +822,32 @@ export default function AdminLab() {
           <div className="mt-3 flex flex-col gap-2">
             {!ordersLoading &&
               list.length === 0 && (
-                <p className="text-sm text-slate-500">
-                  {q
-                    ? "Tidak ada yang cocok."
-                    : table !== "0"
-                      ? "Belum ada pekerjaan pada meja ini."
-                      : "Belum ada pekerjaan. Setujui resep di halaman Cek Detail Resep."}
-                </p>
+                <div className="space-y-3">
+                  <p className="text-sm text-slate-500">
+                    {q
+                      ? "Tidak ada yang cocok."
+                      : table !== "0"
+                        ? "Belum ada pekerjaan pada meja ini."
+                        : "Belum ada pekerjaan."}
+                  </p>
+
+                  {!q &&
+                    working.length === 0 && (
+                      <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
+                        Pesanan akan masuk ke lab
+                        setelah resep disetujui.
+
+                        <div className="mt-2">
+                          <Link
+                            href="/admin/validasi"
+                            className="font-semibold text-[#186764] hover:underline"
+                          >
+                            Buka Cek Detail Resep
+                          </Link>
+                        </div>
+                      </div>
+                    )}
+                </div>
               )}
 
             {list.map((o) => {
@@ -601,8 +891,16 @@ export default function AdminLab() {
                   <div className="mt-1 text-xs text-slate-500">
                     {[o.frame, o.lens]
                       .filter(Boolean)
-                      .join(" + ")}
+                      .join(" + ") || "-"}
                   </div>
+
+                  {isWithoutCatalogFrame(o) && (
+                    <div className="mt-2">
+                      <span className="inline-flex rounded-full bg-teal-50 px-2 py-1 text-[10px] font-medium text-[#186764]">
+                        Tanpa Frame Katalog
+                      </span>
+                    </div>
+                  )}
 
                   {o.source === "local" && (
                     <div className="mt-1 text-xs text-amber-600">
@@ -641,7 +939,7 @@ export default function AdminLab() {
 
         {active ? (
           <section
-            className={`${card} flex flex-col gap-4 xl:col-span-3`}
+            className={`${card} flex min-w-0 flex-col gap-4 xl:col-span-3`}
           >
 
             {/* INFORMASI PESANAN */}
@@ -659,7 +957,7 @@ export default function AdminLab() {
                 <div className="text-sm text-slate-500">
                   {[active.frame, active.lens]
                     .filter(Boolean)
-                    .join(" + ")}
+                    .join(" + ") || "-"}
                 </div>
               </div>
 
@@ -688,6 +986,32 @@ export default function AdminLab() {
               </select>
             </div>
 
+            {/* INFORMASI JENIS PESANAN */}
+
+            <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3">
+              <div>
+                <p className="text-xs text-slate-500">
+                  Jenis Pesanan
+                </p>
+
+                <p className="mt-1 text-sm font-semibold">
+                  {active.type === "lensa"
+                    ? "Lensa Saja"
+                    : "Frame + Lensa"}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs text-slate-500">
+                  Jenis Lensa
+                </p>
+
+                <p className="mt-1 text-sm font-semibold">
+                  {active.lens || "-"}
+                </p>
+              </div>
+            </div>
+
             {/* INFORMASI PENYIMPANAN */}
 
             {active.source === "local" && (
@@ -705,7 +1029,9 @@ export default function AdminLab() {
               </h3>
 
               {active.rx ? (
-                <RxTable rx={active.rx} />
+                <div className="overflow-x-auto">
+                  <RxTable rx={active.rx} />
+                </div>
               ) : (
                 <p className="text-sm text-amber-700">
                   Data resep belum tersedia.
@@ -714,9 +1040,20 @@ export default function AdminLab() {
                 </p>
               )}
 
-              <p className="mt-3 text-sm">
-                Dokter: {active.doctor || "-"}
-              </p>
+              <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm text-slate-600">
+                <p>
+                  Dokter: {active.doctor || "-"}
+                </p>
+
+                {active.prescriptionSource && (
+                  <p>
+                    Sumber:{" "}
+                    {active.prescriptionSource === "OCR"
+                      ? "AI / OCR"
+                      : "Manual"}
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* PERINGATAN OCR */}
@@ -740,17 +1077,170 @@ export default function AdminLab() {
               </div>
             )}
 
-            {/* CATATAN LAB */}
+            {/* SPESIFIKASI FRAME */}
 
-            <div className="rounded-xl bg-slate-50 p-3 text-sm">
-              <b>Catatan untuk Lab</b>
+            <FrameSpecifications order={active} />
 
-              <p className="mt-1 whitespace-pre-wrap text-slate-600">
-                {active.adminNote ||
-                  active.note ||
-                  "-"}
+            {/* CATATAN PELANGGAN */}
+
+            <div className="rounded-xl border border-slate-200 p-4">
+              <div className="mb-2 flex items-center gap-2 text-[#186764]">
+                <Icon name="person" />
+
+                <h3 className="font-bold">
+                  Catatan Pelanggan
+                </h3>
+              </div>
+
+              <p className="text-xs text-slate-500">
+                Permintaan tambahan dari pelanggan
+                terkait pesanan dan perakitan.
               </p>
+
+              <div className="mt-3 rounded-lg bg-slate-50 p-3">
+                <p className="whitespace-pre-wrap break-words text-sm text-slate-700">
+                  {active.customerNote?.trim() ||
+                    "Tidak ada catatan pelanggan."}
+                </p>
+              </div>
             </div>
+
+            {/* CATATAN ADMIN UNTUK LAB */}
+
+            <div className="rounded-xl border border-slate-200 p-4">
+              <div className="mb-2 flex items-center gap-2 text-[#186764]">
+                <Icon name="assignment" />
+
+                <h3 className="font-bold">
+                  Catatan Admin untuk Lab
+                </h3>
+              </div>
+
+              <div className="rounded-lg bg-slate-50 p-3">
+                <p className="whitespace-pre-wrap break-words text-sm text-slate-600">
+                  {active.source === "backend"
+                    ? active.adminNote?.trim() ||
+                      "Tidak ada catatan admin."
+                    : active.adminNote?.trim() ||
+                      active.note?.trim() ||
+                      "Tidak ada catatan admin."}
+                </p>
+              </div>
+            </div>
+
+            {/* ========================================
+                PEMERIKSAAN FRAME PELANGGAN
+                ======================================== */}
+
+            {withoutCatalogFrame && (
+              <div
+                className={`rounded-xl border p-4 ${
+                  physicalFrameConfirmed
+                    ? "border-green-200 bg-green-50"
+                    : "border-amber-200 bg-amber-50"
+                }`}
+              >
+                <div
+                  className={`mb-3 flex items-center gap-3 ${
+                    physicalFrameConfirmed
+                      ? "text-green-800"
+                      : "text-amber-800"
+                  }`}
+                >
+                  <Icon
+                    name={
+                      physicalFrameConfirmed
+                        ? "check_circle"
+                        : "local_shipping"
+                    }
+                  />
+
+                  <div>
+                    <h3 className="font-bold">
+                      Pemeriksaan Frame Pelanggan
+                    </h3>
+
+                    <p className="mt-1 text-xs">
+                      Pesanan ini tidak menggunakan
+                      frame dari katalog.
+                    </p>
+                  </div>
+                </div>
+
+                <p className="mb-3 text-sm text-slate-700">
+                  Konfirmasi apakah pesanan membutuhkan
+                  pemasangan pada frame milik pelanggan.
+                  Jika membutuhkan pemasangan, pastikan
+                  frame telah diterima dan diperiksa
+                  sebelum pengerjaan.
+                </p>
+
+                <div className="space-y-2 rounded-lg bg-white/70 p-3 text-xs text-slate-600">
+                  <div className="flex items-center gap-2">
+                    <Icon name="check_circle" />
+                    Konfirmasi kebutuhan perakitan.
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Icon name="check_circle" />
+                    Periksa kondisi fisik frame jika
+                    menggunakan frame pelanggan.
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Icon name="check_circle" />
+                    Cocokkan ukuran frame dengan
+                    kebutuhan pemasangan lensa.
+                  </div>
+                </div>
+
+                <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-4 shrink-0 accent-[var(--admin-dark,#072f2e)]"
+                    checked={physicalFrameConfirmed}
+                    disabled={busy}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+
+                      setFrameConfirmed((previous) => ({
+                        ...previous,
+                        [frameConfirmationKey]: checked,
+                      }));
+                    }}
+                  />
+
+                  <span>
+                    Saya telah mengonfirmasi kebutuhan
+                    perakitan dan memeriksa kondisi
+                    frame apabila diperlukan.
+                  </span>
+                </label>
+
+                {!physicalFrameConfirmed && (
+                  <p className="mt-3 text-xs font-medium text-amber-800">
+                    Tahapan pengerjaan belum dapat
+                    diperbarui sebelum pemeriksaan
+                    dikonfirmasi.
+                  </p>
+                )}
+
+                {physicalFrameConfirmed && (
+                  <p className="mt-3 text-xs font-medium text-green-700">
+                    Pemeriksaan telah dikonfirmasi.
+                    Pengerjaan dapat dilanjutkan.
+                  </p>
+                )}
+
+                <p className="mt-3 text-xs text-slate-500">
+                  Konfirmasi ini bersifat sementara
+                  pada halaman lab dan belum tersimpan
+                  di database. Pemeriksaan perlu
+                  dikonfirmasi kembali apabila halaman
+                  dimuat ulang.
+                </p>
+              </div>
+            )}
 
             {/* ========================================
                 TAHAPAN PENGERJAAN
@@ -781,7 +1271,8 @@ export default function AdminLab() {
                       disabled={
                         busy ||
                         i > active.lab.step ||
-                        !active.rx
+                        !active.rx ||
+                        !canWorkWithFrame
                       }
                       onClick={() =>
                         void setLab({
@@ -815,6 +1306,13 @@ export default function AdminLab() {
                 Klik kembali tahap yang sudah selesai
                 untuk mengulang pengerjaan.
               </p>
+
+              {!canWorkWithFrame && (
+                <p className="mt-2 text-xs font-medium text-amber-700">
+                  Konfirmasi pemeriksaan frame
+                  terlebih dahulu.
+                </p>
+              )}
             </div>
 
             {/* ========================================
@@ -858,13 +1356,14 @@ export default function AdminLab() {
                 >
                   <input
                     type="checkbox"
-                    className="size-4 accent-[var(--admin-dark,#072f2e)]"
+                    className="size-4 shrink-0 accent-[var(--admin-dark,#072f2e)]"
                     checked={
                       active.lab.qc[i] ?? false
                     }
                     disabled={
                       busy ||
                       !active.rx ||
+                      !canWorkWithFrame ||
                       active.lab.step <
                         LAB_STEPS.length
                     }
@@ -884,9 +1383,16 @@ export default function AdminLab() {
 
               {active.lab.step <
                 LAB_STEPS.length && (
-                <p className="mt-2 text-xs text-slate-500">
-                  Checklist dapat diisi setelah
-                  seluruh tahapan pengerjaan selesai.
+                  <p className="mt-2 text-xs text-slate-500">
+                    Checklist dapat diisi setelah
+                    seluruh tahapan pengerjaan selesai.
+                  </p>
+                )}
+
+              {!canWorkWithFrame && (
+                <p className="mt-2 text-xs text-amber-700">
+                  Pemeriksaan frame perlu
+                  dikonfirmasi terlebih dahulu.
                 </p>
               )}
             </div>
@@ -895,7 +1401,7 @@ export default function AdminLab() {
                 INFORMASI KESIAPAN
                 ======================================== */}
 
-            {ready ? (
+            {ready && canWorkWithFrame ? (
               <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">
                 <Icon name="check_circle" />
 
@@ -906,13 +1412,14 @@ export default function AdminLab() {
               <div className="flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-700">
                 <Icon name="info" />
 
-                Lengkapi seluruh tahapan dan
-                checklist sebelum menandai pesanan
-                selesai.
+                {!canWorkWithFrame
+                  ? "Konfirmasi pemeriksaan frame sebelum menandai pesanan selesai."
+                  : "Lengkapi seluruh tahapan dan checklist sebelum menandai pesanan selesai."}
               </div>
             )}
 
             {ready &&
+              canWorkWithFrame &&
               !canMarkReady && (
                 <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
                   Backend belum mengizinkan

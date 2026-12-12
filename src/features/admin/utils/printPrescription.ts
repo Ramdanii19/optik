@@ -1,6 +1,14 @@
-import type { Customer, Order, Rx } from "../types/admin";
+
+import type {
+  Customer,
+  Order,
+  Rx,
+} from "../types/admin";
+
 import type { Settings } from "../types/settings";
+
 import { formatDate } from "./customerUtils";
+
 import { esc, printHTML } from "./printSPK";
 
 // ========================================
@@ -11,7 +19,64 @@ function formatValue(
   value: string | null | undefined
 ): string {
   const text = value?.trim();
+
   return text ? esc(text) : "-";
+}
+
+// ========================================
+// FORMAT UKURAN FRAME
+// ========================================
+
+function formatFrameSize(
+  value: number | null | undefined
+): string {
+  if (
+    value == null ||
+    !Number.isFinite(value) ||
+    value <= 0
+  ) {
+    return "-";
+  }
+
+  return `${value} mm`;
+}
+
+function formatFrameType(
+  value: string | null | undefined
+): string {
+  switch (value) {
+    case "full_rim":
+      return "Full Rim";
+
+    case "semi_rimless":
+      return "Semi Rimless";
+
+    case "rimless":
+      return "Rimless";
+
+    default:
+      return value?.trim() || "-";
+  }
+}
+
+function getFrameLabel(order: Order): string {
+  if (order.frame?.trim()) {
+    return order.frame;
+  }
+
+  return order.type === "lensa"
+    ? "Tanpa Frame Katalog"
+    : "Frame belum tersedia";
+}
+
+function isWithoutCatalogFrame(
+  order: Order
+): boolean {
+  return (
+    order.type === "lensa" &&
+    !order.frameId &&
+    !order.frame?.trim()
+  );
 }
 
 // ========================================
@@ -51,10 +116,30 @@ function getTotalPD(rx: Rx): string {
 }
 
 // ========================================
+// STATUS PESANAN
+// ========================================
+
+const STATUS_LABELS: Record<
+  Order["status"],
+  string
+> = {
+  "menunggu-pembayaran": "Menunggu Pembayaran",
+  "perlu-dicek": "Perlu Dicek",
+  revisi: "Butuh Revisi",
+  "sedang-dibuat": "Sedang Dibuat",
+  siap: "Siap Diambil",
+  dikirim: "Dikirim",
+  selesai: "Selesai",
+  dibatalkan: "Dibatalkan",
+};
+
+// ========================================
 // TABEL UKURAN LENSA
 // ========================================
 
-function prescriptionTableHTML(rx: Rx): string {
+function prescriptionTableHTML(
+  rx: Rx
+): string {
   const totalOnly = rx.pdMode === "total";
 
   return `
@@ -77,8 +162,13 @@ function prescriptionTableHTML(rx: Rx): string {
           <td>${formatValue(rx.od.cyl)}</td>
           <td>${formatValue(rx.od.axis)}</td>
           <td>${formatValue(rx.od.add)}</td>
+
           <td>
-            ${totalOnly ? "-" : formatValue(rx.od.pd)}
+            ${
+              totalOnly
+                ? "-"
+                : formatValue(rx.od.pd)
+            }
           </td>
         </tr>
 
@@ -88,8 +178,13 @@ function prescriptionTableHTML(rx: Rx): string {
           <td>${formatValue(rx.os.cyl)}</td>
           <td>${formatValue(rx.os.axis)}</td>
           <td>${formatValue(rx.os.add)}</td>
+
           <td>
-            ${totalOnly ? "-" : formatValue(rx.os.pd)}
+            ${
+              totalOnly
+                ? "-"
+                : formatValue(rx.os.pd)
+            }
           </td>
         </tr>
       </tbody>
@@ -110,6 +205,107 @@ function prescriptionTableHTML(rx: Rx): string {
 }
 
 // ========================================
+// TABEL SPESIFIKASI FRAME
+// ========================================
+
+function frameSpecificationsHTML(
+  order: Order
+): string {
+  const specifications = [
+    {
+      label: "Lebar Frame",
+      value: formatFrameSize(
+        order.frameSize?.width
+      ),
+    },
+    {
+      label: "Lebar Bridge",
+      value: formatFrameSize(
+        order.frameSize?.bridge
+      ),
+    },
+    {
+      label: "Tinggi Frame",
+      value: formatFrameSize(
+        order.frameSize?.height
+      ),
+    },
+    {
+      label: "Diameter Lensa",
+      value: formatFrameSize(
+        order.frameSize?.lensDiameter
+      ),
+    },
+    {
+      label: "Jenis Frame",
+      value: formatFrameType(
+        order.frameSize?.type
+      ),
+    },
+  ];
+
+  const hasSpecifications =
+    specifications.some(
+      (item) => item.value !== "-"
+    );
+
+  return `
+    <h4 class="section-title">
+      Spesifikasi Frame
+    </h4>
+
+    <table class="frame-table">
+      <thead>
+        <tr>
+          ${specifications
+            .map(
+              (item) =>
+                `<th>${esc(item.label)}</th>`
+            )
+            .join("")}
+        </tr>
+      </thead>
+
+      <tbody>
+        <tr>
+          ${specifications
+            .map(
+              (item) =>
+                `<td>${esc(item.value)}</td>`
+            )
+            .join("")}
+        </tr>
+      </tbody>
+    </table>
+
+    ${
+      !hasSpecifications
+        ? `
+          <p class="small-note">
+            Spesifikasi ukuran frame belum
+            tersedia pada arsip pesanan.
+          </p>
+        `
+        : ""
+    }
+
+    ${
+      isWithoutCatalogFrame(order)
+        ? `
+          <div class="frame-notice">
+            <b>Keterangan Frame:</b>
+            Pesanan tidak menggunakan frame katalog.
+            Apabila menggunakan frame milik pelanggan,
+            ukuran dan kondisi frame perlu dikonfirmasi
+            sebelum pemasangan lensa.
+          </div>
+        `
+        : ""
+    }
+  `;
+}
+
+// ========================================
 // CETAK SALINAN RESEP
 // ========================================
 
@@ -118,7 +314,10 @@ export function printPrescription(
   customer: Customer,
   settings: Settings
 ) {
-  if (!order.rx) return;
+  if (!order.rx) {
+    alert("Data resep belum tersedia.");
+    return;
+  }
 
   const p = settings.profile;
 
@@ -129,31 +328,76 @@ export function printPrescription(
         ? "Input Manual"
         : "Tidak tersedia";
 
-  const stamp = settings.showStamp
+  const status =
+    STATUS_LABELS[order.status] ??
+    order.status;
+
+  const needsValidation =
+    order.status === "perlu-dicek" ||
+    order.status === "revisi";
+
+  // ========================================
+  // STEMPEL OPTIK
+  // ========================================
+
+  const stamp =
+    settings.showStamp && !needsValidation
+      ? `
+        <div class="stamp">
+          <b>${esc(p.name)}</b>
+          <br>
+          Izin: ${esc(p.license || "-")}
+          <br>
+          ${esc(p.branch || "-")}
+        </div>
+      `
+      : "";
+
+  // ========================================
+  // CATATAN PELANGGAN
+  // ========================================
+
+  const customerNote =
+    order.customerNote?.trim();
+
+  const notes = customerNote
     ? `
-      <div class="stamp">
-        <b>${esc(p.name)}</b>
-        <br>
-        Izin: ${esc(p.license || "-")}
-        <br>
-        ${esc(p.branch || "-")}
+      <div class="notes">
+        <b>Catatan Pelanggan</b>
+
+        <p>${esc(customerNote)}</p>
       </div>
     `
     : "";
 
-  const notes = order.note?.trim()
+  // ========================================
+  // PERINGATAN VALIDASI
+  // ========================================
+
+  const validationNotice = needsValidation
     ? `
-      <div class="notes">
-        <b>Catatan</b>
-        <p>${esc(order.note)}</p>
+      <div class="validation-notice">
+        <b>RESEP BELUM TERVALIDASI</b>
+
+        <p>
+          Data resep ini masih memerlukan
+          pemeriksaan atau revisi.
+          Tidak boleh digunakan sebagai ukuran
+          final sebelum dikonfirmasi.
+        </p>
       </div>
     `
     : "";
+
+  // ========================================
+  // DOKUMEN CETAK
+  // ========================================
 
   printHTML(
     "Salinan Resep Kacamata",
     `
       <style>
+
         @page {
           size: A4 portrait;
           margin: 12mm 14mm;
@@ -188,7 +432,7 @@ export function printPrescription(
 
         .prescription-header {
           text-align: center;
-          padding-bottom: 12px;
+          padding-bottom: 9px;
           border-bottom: 2px solid #0f4c4a;
         }
 
@@ -209,7 +453,7 @@ export function printPrescription(
 
         .document-title {
           text-align: center;
-          margin: 16px 0;
+          margin: 12px 0;
           font-size: 15px;
           color: #0f4c4a;
           font-weight: bold;
@@ -220,11 +464,11 @@ export function printPrescription(
         .customer-info {
           width: 100%;
           border-collapse: collapse;
-          margin: 0 0 14px;
+          margin: 0 0 10px;
         }
 
         .customer-info td {
-          padding: 4px 5px;
+          padding: 3px 5px;
           border: none;
           background: transparent;
           vertical-align: top;
@@ -237,13 +481,15 @@ export function printPrescription(
           color: #475569;
         }
 
-        /* UKURAN LENSA */
+        /* JUDUL BAGIAN */
 
         .section-title {
-          margin: 12px 0 8px;
+          margin: 10px 0 6px;
           font-size: 12px;
           color: #0f4c4a;
         }
+
+        /* UKURAN LENSA */
 
         .rx-table {
           width: 100%;
@@ -254,14 +500,14 @@ export function printPrescription(
         .rx-table th {
           background: #0f4c4a;
           color: white;
-          padding: 8px 6px;
+          padding: 7px 5px;
           border: 1px solid #cbd5e1;
           text-align: center;
-          font-size: 11px;
+          font-size: 10px;
         }
 
         .rx-table td {
-          padding: 9px 6px;
+          padding: 7px 5px;
           border: 1px solid #cbd5e1;
           text-align: center;
           font-size: 11px;
@@ -274,40 +520,127 @@ export function printPrescription(
         /* TOTAL PD */
 
         .pd-summary {
-          margin-top: 8px;
-          padding: 9px 12px;
+          margin-top: 6px;
+          padding: 7px 10px;
           background: #f1f5f9;
           border-radius: 5px;
           font-size: 11px;
         }
 
         .pd-summary span {
-          margin-left: 12px;
-          font-size: 10px;
+          margin-left: 10px;
+          font-size: 9px;
           color: #64748b;
         }
 
         /* INFORMASI PRODUK */
 
         .product-info {
-          margin-top: 14px;
-          padding: 10px 12px;
+          margin-top: 10px;
+          padding: 8px 10px;
           border: 1px solid #e2e8f0;
           border-radius: 6px;
         }
 
-        .product-info p {
-          margin: 4px 0;
+        .product-info > b {
+          color: #0f4c4a;
+        }
+
+        .product-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 8px;
+          margin-top: 6px;
+        }
+
+        .product-item {
+          min-width: 0;
+          padding: 7px 9px;
+          background: #f8fafc;
+          border-radius: 5px;
+        }
+
+        .product-item span {
+          display: block;
+          margin-bottom: 3px;
+          color: #64748b;
+          font-size: 9px;
+        }
+
+        .product-item b {
           font-size: 11px;
+        }
+
+        /* SPESIFIKASI FRAME */
+
+        .frame-table {
+          width: 100%;
+          table-layout: fixed;
+          border-collapse: collapse;
+          margin: 0;
+        }
+
+        .frame-table th {
+          background: #e8f3f0;
+          color: #0f4c4a;
+          border: 1px solid #cbd5e1;
+          padding: 6px 3px;
+          font-size: 9px;
+          text-align: center;
+        }
+
+        .frame-table td {
+          border: 1px solid #cbd5e1;
+          padding: 7px 3px;
+          font-size: 10px;
+          font-weight: bold;
+          text-align: center;
+        }
+
+        .small-note {
+          margin: 4px 0 0;
+          color: #64748b;
+          font-size: 9px;
+        }
+
+        .frame-notice {
+          margin-top: 6px;
+          padding: 7px 9px;
+          background: #fffbeb;
+          border: 1px solid #fde68a;
+          border-radius: 5px;
+          color: #92400e;
+          font-size: 9px;
+          line-height: 1.5;
+        }
+
+        /* PERINGATAN VALIDASI */
+
+        .validation-notice {
+          margin-bottom: 10px;
+          padding: 8px 10px;
+          background: #fef2f2;
+          border: 1px solid #fecaca;
+          border-radius: 5px;
+          color: #991b1b;
+          font-size: 10px;
+        }
+
+        .validation-notice p {
+          margin: 3px 0 0;
         }
 
         /* CATATAN */
 
         .notes {
-          margin-top: 10px;
-          padding: 9px 12px;
+          margin-top: 8px;
+          padding: 7px 10px;
           border: 1px solid #e2e8f0;
           border-radius: 6px;
+        }
+
+        .notes b {
+          color: #0f4c4a;
         }
 
         .notes p {
@@ -323,7 +656,7 @@ export function printPrescription(
           justify-content: space-between;
           align-items: flex-end;
           gap: 20px;
-          margin-top: 20px;
+          margin-top: 15px;
         }
 
         .stamp {
@@ -331,7 +664,7 @@ export function printPrescription(
           border: 1.5px solid #0f4c4a;
           color: #0f4c4a;
           border-radius: 8px;
-          padding: 9px 12px;
+          padding: 7px 10px;
           text-align: center;
           font-size: 10px;
           line-height: 1.5;
@@ -345,7 +678,7 @@ export function printPrescription(
         }
 
         .signature-space {
-          height: 35px;
+          height: 32px;
         }
 
         .signature-line {
@@ -357,8 +690,8 @@ export function printPrescription(
         /* FOOTER */
 
         .document-footer {
-          margin-top: 16px;
-          padding-top: 8px;
+          margin-top: 12px;
+          padding-top: 6px;
           border-top: 1px solid #cbd5e1;
           text-align: center;
           font-size: 9px;
@@ -366,18 +699,39 @@ export function printPrescription(
           color: #64748b;
         }
 
+        /* PENGATURAN CETAK */
+
+        @media screen {
+          .prescription-document {
+            padding: 20px;
+          }
+        }
+
         @media print {
+          .prescription-document {
+            padding: 0;
+          }
+
           .prescription-header,
           .customer-info,
           .rx-table,
           .pd-summary,
           .product-info,
+          .frame-table,
+          .frame-notice,
+          .validation-notice,
           .approval-section,
           .document-footer {
             break-inside: avoid;
             page-break-inside: avoid;
           }
+
+          .section-title {
+            break-after: avoid;
+            page-break-after: avoid;
+          }
         }
+
       </style>
 
       <div class="prescription-document">
@@ -386,49 +740,95 @@ export function printPrescription(
 
         <div class="prescription-header">
           <h2>${esc(p.name)}</h2>
+
           <p>PRESCRIPTION EYEWEAR</p>
+
           <p>${esc(p.address || "-")}</p>
-          <p>Telp / WhatsApp: ${esc(p.phone || "-")}</p>
+
+          <p>
+            Telp / WhatsApp:
+            ${esc(p.phone || "-")}
+          </p>
         </div>
 
-        <!-- JUDUL -->
+        <!-- JUDUL DOKUMEN -->
 
         <h3 class="document-title">
-          SALINAN RESEP KACAMATA
+          ${
+            needsValidation
+              ? "SALINAN DATA RESEP — BELUM FINAL"
+              : "SALINAN RESEP KACAMATA"
+          }
         </h3>
+
+        <!-- PERINGATAN VALIDASI -->
+
+        ${validationNotice}
 
         <!-- DATA PELANGGAN -->
 
         <table class="customer-info">
+
           <tr>
             <td>Nama Pelanggan</td>
-            <td>: <b>${esc(customer.name)}</b></td>
+            <td>
+              : <b>${esc(customer.name)}</b>
+            </td>
           </tr>
 
           <tr>
             <td>Nomor WhatsApp</td>
-            <td>: ${esc(customer.phone || "-")}</td>
+            <td>
+              : ${esc(customer.phone || "-")}
+            </td>
           </tr>
 
           <tr>
             <td>Nomor Nota</td>
-            <td>: ${esc(order.id)}</td>
+            <td>
+              : ${esc(order.id)}
+            </td>
           </tr>
 
           <tr>
             <td>Tanggal Pencatatan</td>
-            <td>: ${esc(formatDate(order.createdAt))}</td>
+            <td>
+              : ${esc(formatDate(order.createdAt))}
+            </td>
           </tr>
 
           <tr>
             <td>Dokter / Klinik</td>
-            <td>: ${esc(order.doctor || "-")}</td>
+            <td>
+              : ${esc(order.doctor || "-")}
+            </td>
           </tr>
 
           <tr>
             <td>Sumber Data Resep</td>
-            <td>: ${esc(source)}</td>
+            <td>
+              : ${esc(source)}
+            </td>
           </tr>
+
+          <tr>
+            <td>Status Pesanan</td>
+            <td>
+              : ${esc(status)}
+            </td>
+          </tr>
+
+          <tr>
+            <td>Tipe Pesanan</td>
+            <td>
+              : ${
+                order.type === "lensa"
+                  ? "Lensa Saja"
+                  : "Frame + Lensa"
+              }
+            </td>
+          </tr>
+
         </table>
 
         <!-- UKURAN LENSA -->
@@ -442,44 +842,69 @@ export function printPrescription(
         <!-- INFORMASI PRODUK -->
 
         <div class="product-info">
+
           <b>Informasi Produk</b>
 
-          <p>
-            Model Frame:
-            ${esc(order.frame || "-")}
-          </p>
+          <div class="product-grid">
 
-          <p>
-            Jenis Lensa:
-            ${esc(order.lens || "-")}
-          </p>
+            <div class="product-item">
+              <span>Model Frame</span>
+
+              <b>
+                ${esc(getFrameLabel(order))}
+              </b>
+            </div>
+
+            <div class="product-item">
+              <span>Jenis Lensa</span>
+
+              <b>
+                ${esc(order.lens || "-")}
+              </b>
+            </div>
+
+          </div>
+
         </div>
 
-        <!-- CATATAN -->
+        <!-- SPESIFIKASI FRAME -->
+
+        ${frameSpecificationsHTML(order)}
+
+        <!-- CATATAN PELANGGAN -->
 
         ${notes}
 
         <!-- STEMPEL DAN TANDA TANGAN -->
 
-        <div class="approval-section">
+        ${
+          needsValidation
+            ? ""
+            : `
+              <div class="approval-section">
 
-          ${stamp}
+                ${stamp}
 
-          <div class="signature">
-            <b>Petugas Optik</b>
+                <div class="signature">
 
-            <div class="signature-space"></div>
+                  <b>Petugas Optik</b>
 
-            <div class="signature-line">
-              Nama & Tanda Tangan
-            </div>
-          </div>
+                  <div class="signature-space"></div>
 
-        </div>
+                  <div class="signature-line">
+                    Nama & Tanda Tangan
+                  </div>
+
+                </div>
+
+              </div>
+            `
+        }
 
         <!-- FOOTER -->
 
         <div class="document-footer">
+
           Dokumen ini merupakan salinan data resep
           yang tercatat pada sistem ${esc(p.name)}.
 
@@ -492,6 +917,7 @@ export function printPrescription(
 
           Lakukan pemeriksaan mata kembali sesuai
           kebutuhan dan anjuran tenaga profesional.
+
         </div>
 
       </div>
