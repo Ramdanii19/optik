@@ -34,7 +34,8 @@ export default function AuthRouteLayout({ children }: AuthRouteLayoutProps) {
     getServerHydrationSnapshot
   );
   const isRegister = pathname === "/register";
-  const isRecovery = pathname === "/forgot-password";
+  const isRecovery =
+    pathname === "/forgot-password" || pathname === "/reset-password";
   const promoVariant = isRecovery ? "recovery" : isRegister ? "register" : "login";
 
   useEffect(() => {

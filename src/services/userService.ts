@@ -450,3 +450,97 @@ export function logoutUser(): void {
     notifyAuthChange();
   }
 }
+
+export async function requestPasswordReset(email: string): Promise<string> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!EMAIL_PATTERN.test(normalizedEmail)) {
+    throw new Error("Masukkan alamat email yang valid.");
+  }
+
+  const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+  if (!apiBaseUrl) {
+    throw new Error("Konfigurasi NEXT_PUBLIC_API_URL belum diatur.");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl}/api/auth/forgot-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: normalizedEmail }),
+      cache: "no-store",
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error(
+        "Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi."
+      );
+    }
+    throw error;
+  }
+
+  let payload: unknown = null;
+  try {
+    payload = await response.json();
+  } catch {}
+
+  if (!response.ok) {
+    throw getAuthError(response, payload);
+  }
+
+  const body = asRecord(payload);
+  return typeof body?.message === "string"
+    ? body.message
+    : "Jika email terdaftar, tautan untuk mengatur ulang kata sandi sudah dikirim.";
+}
+
+export async function resetPassword(
+  token: string,
+  password: string
+): Promise<string> {
+  if (!token.trim()) {
+    throw new Error("Token reset kata sandi tidak ditemukan.");
+  }
+  if (password.length < 8) {
+    throw new Error("Kata sandi minimal 8 karakter.");
+  }
+  if (password.length > 72) {
+    throw new Error("Kata sandi maksimal 72 karakter.");
+  }
+
+  const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+  if (!apiBaseUrl) {
+    throw new Error("Konfigurasi NEXT_PUBLIC_API_URL belum diatur.");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl}/api/auth/reset-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: token.trim(), password }),
+      cache: "no-store",
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error(
+        "Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi."
+      );
+    }
+    throw error;
+  }
+
+  let payload: unknown = null;
+  try {
+    payload = await response.json();
+  } catch {}
+
+  if (!response.ok) {
+    throw getAuthError(response, payload);
+  }
+
+  const body = asRecord(payload);
+  return typeof body?.message === "string"
+    ? body.message
+    : "Kata sandi berhasil diubah. Silakan masuk.";
+}

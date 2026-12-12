@@ -55,14 +55,17 @@ export const faqs: FaqItem[] = [
   },
   {
     question: "Bagaimana jika saya tidak tahu PD saya?",
-    answer: "TODO: isi jawaban sesuai kebijakan Optik ABC.",
+    answer:
+      "Anda dapat mengukur jarak pupil di depan cermin menggunakan penggaris milimeter, atau datang langsung ke gerai Optik ABC Semarang untuk pengukuran PD gratis oleh refraksionis kami.",
   },
   {
     question: "Berapa lama lensa dikerjakan?",
-    answer: "TODO: isi estimasi waktu pengerjaan sesuai kebijakan Optik ABC.",
+    answer:
+      "Lensa standar dan blue light umumnya selesai dalam 1–2 hari kerja, sedangkan lensa photochromic atau resep khusus membutuhkan 2–4 hari kerja sebelum dikirim.",
   },
   {
     question: "Apakah optik lain mau memasang lensa ini?",
-    answer: "TODO: isi jawaban sesuai kebijakan Optik ABC.",
+    answer:
+      "Ya. Lensa pesanan satuan dikirim dalam bentuk uncut blank berdiameter 65–75 mm sesuai ukuran frame tujuan Anda, yang merupakan ukuran standar laboratorium sehingga dapat dipasang di optik manapun.",
   },
 ];

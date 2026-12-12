@@ -73,7 +73,7 @@ export default function PrescriptionTable({
                       {field !== "axis" && (
                         <button
                           type="button"
-                          aria-label={`Kurangi ${eye} ${field}`}
+                          aria-label={`Kurangi ${eye}-${field}`}
                           onClick={() => onPowerChange(eye, field, -0.25)}
                           className="px-2 py-2 hover:bg-gray-100"
                         >
@@ -84,7 +84,7 @@ export default function PrescriptionTable({
                         aria-label={`${eye} ${field}`}
                         type={field === "axis" ? "number" : "text"}
                         inputMode={field === "axis" ? "numeric" : "decimal"}
-                        min={field === "axis" ? 1 : undefined}
+                        min={field === "axis" ? 0 : undefined}
                         max={field === "axis" ? 180 : undefined}
                         value={prescription[eye][field]}
                         placeholder={field === "axis" ? "°" : "0.00"}
@@ -96,7 +96,7 @@ export default function PrescriptionTable({
                       {field !== "axis" && (
                         <button
                           type="button"
-                          aria-label={`Tambah ${eye} ${field}`}
+                          aria-label={`Tambah ${eye}-${field}`}
                           onClick={() => onPowerChange(eye, field, 0.25)}
                           className="px-2 py-2 hover:bg-gray-100"
                         >
@@ -119,7 +119,7 @@ export default function PrescriptionTable({
         >
           {showAxisNoticeIcon && <Info size={16} className="shrink-0" />}
           <span>
-            AXIS wajib diisi jika nilai CYL tidak nol (rentang 1°–180°).
+            AXIS wajib diisi jika nilai CYL tidak nol (rentang 0°–180°).
           </span>
         </div>
       )}

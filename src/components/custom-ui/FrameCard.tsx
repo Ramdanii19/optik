@@ -1,8 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
+import {
+  getEmptyFavoriteFrameIds,
+  getFavoriteFrameIds,
+  subscribeToFavorites,
+  toggleFavoriteFrame,
+} from "@/features/catalog/services/favoriteService";
 
 export interface FrameCardProduct {
   id: string;
@@ -25,7 +31,12 @@ export default function FrameCard({
 }: {
   frame: FrameCardProduct;
 }) {
-  const [favorite, setFavorite] = useState(false);
+  const favoriteIds = useSyncExternalStore(
+    subscribeToFavorites,
+    getFavoriteFrameIds,
+    getEmptyFavoriteFrameIds
+  );
+  const favorite = favoriteIds.includes(frame.id);
   const href = `/katalog/${frame.id}`;
 
   return (
@@ -78,7 +89,7 @@ export default function FrameCard({
             }
             aria-pressed={favorite}
             title={favorite ? "Hapus favorit" : "Tambah favorit"}
-            onClick={() => setFavorite((value) => !value)}
+            onClick={() => toggleFavoriteFrame(frame.id)}
             className={`relative z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border bg-white shadow-sm transition-all ${
               favorite
                 ? "border-red-400 text-red-500"

@@ -18,6 +18,11 @@ import {
   logoutUser,
   subscribeToAuthChanges,
 } from "@/services/userService";
+import {
+  getCartItems,
+  getEmptyCartItems,
+  subscribeToCart,
+} from "@/features/cart/services/cartService";
 
 const navigation = [
   { label: "Beranda", href: "/#home", match: (p: string) => p === "/" },
@@ -51,6 +56,12 @@ export default function SiteNavbar() {
     getCurrentUser,
     () => null
   );
+  const cartItems = useSyncExternalStore(
+    subscribeToCart,
+    getCartItems,
+    getEmptyCartItems
+  );
+  const cartCount = cartItems.length;
 
   useEffect(() => {
     const updateScrollState = () => setIsScrolled(window.scrollY > 12);
@@ -67,10 +78,6 @@ export default function SiteNavbar() {
     setIsMenuOpen(false);
     toast.success("Anda berhasil keluar.");
     router.replace("/");
-  }
-
-  function showCartNotice() {
-    toast.info("Fitur keranjang belum tersedia.");
   }
 
   const headerStyle = isScrolled
@@ -132,17 +139,21 @@ export default function SiteNavbar() {
         </nav>
 
         <div className="hidden items-center justify-end gap-3 lg:flex">
+          <Link
+            aria-label={`Keranjang${cartCount > 0 ? ` (${cartCount} item)` : ""}`}
+            className="relative inline-flex size-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-accent-gold"
+            href="/keranjang"
+            title="Keranjang"
+          >
+            <ShoppingCart aria-hidden="true" className="size-5" />
+            {cartCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-accent-gold px-1 text-[10px] font-bold leading-4 text-primary-dark">
+                {cartCount}
+              </span>
+            )}
+          </Link>
           {currentUser ? (
             <>
-              <button
-                aria-label="Keranjang"
-                className="inline-flex size-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-accent-gold"
-                onClick={showCartNotice}
-                title="Keranjang belum tersedia"
-                type="button"
-              >
-                <ShoppingCart aria-hidden="true" className="size-5" />
-              </button>
               <div className="relative">
                 <button
                   aria-label="Profil"
@@ -253,15 +264,15 @@ export default function SiteNavbar() {
           <div className="mt-2 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
             {currentUser ? (
               <>
-                <button
-                  aria-label="Keranjang"
+                <Link
+                  aria-label={`Keranjang${cartCount > 0 ? ` (${cartCount} item)` : ""}`}
                   className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-accent-gold text-sm font-semibold text-primary-dark"
-                  onClick={showCartNotice}
-                  type="button"
+                  href="/keranjang"
+                  onClick={() => setIsMenuOpen(false)}
                 >
                   <ShoppingCart aria-hidden="true" className="size-4" />
-                  Keranjang
-                </button>
+                  Keranjang{cartCount > 0 ? ` (${cartCount})` : ""}
+                </Link>
                 <button
                   aria-label="Profil"
                   aria-expanded={isProfileOpen}

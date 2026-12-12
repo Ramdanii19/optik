@@ -191,7 +191,7 @@ export default function CatalogPageContent({
   ] satisfies CatalogFilterChip[];
 
   return (
-    <main className="min-h-screen w-full bg-[#f8faf9] pb-16 pt-24">
+    <div className="min-h-screen w-full bg-[#f8faf9] pb-16 pt-24">
       <div className="w-full px-4 sm:px-8 lg:px-12">
         <CatalogBanner />
 
@@ -260,6 +260,6 @@ export default function CatalogPageContent({
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

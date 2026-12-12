@@ -2,16 +2,19 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import SectionHeading from "@/components/custom-ui/SectionHeading";
 import FrameCard from "@/components/custom-ui/FrameCard";
-import { frames } from "@/features/catalog/data/frames";
+import { frames, type Frame } from "@/features/catalog/data/frames";
 
 export default function SimilarFramesSection({
   currentFrameId,
+  similarFrames,
 }: {
   currentFrameId: string;
+  similarFrames?: Frame[];
 }) {
-  const similarFrames = frames
-    .filter((frame) => frame.id !== currentFrameId)
-    .slice(0, 4);
+  const displayFrames =
+    similarFrames && similarFrames.length > 0
+      ? similarFrames.slice(0, 4)
+      : frames.filter((frame) => frame.id !== currentFrameId).slice(0, 4);
 
   return (
     <section className="mt-16 border-t border-gray-100 pt-10">
@@ -29,7 +32,7 @@ export default function SimilarFramesSection({
         }
       />
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {similarFrames.map((frame) => (
+        {displayFrames.map((frame) => (
           <FrameCard key={frame.id} frame={frame} />
         ))}
       </div>

@@ -206,7 +206,7 @@ export default function OrderDetailContent() {
 
   if (isLoading) {
     return (
-      <main className="min-h-screen bg-page px-4 pb-16 pt-28 sm:px-6 lg:px-8">
+      <div className="min-h-screen bg-page px-4 pb-16 pt-28 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-[1240px] space-y-6">
           <div className="h-36 animate-pulse rounded-2xl border border-border-light bg-white" />
           <div className="grid gap-6 lg:grid-cols-12">
@@ -214,13 +214,13 @@ export default function OrderDetailContent() {
             <div className="h-96 animate-pulse rounded-2xl border border-border-light bg-white lg:col-span-4" />
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (loadError || !order) {
     return (
-      <main className="min-h-screen bg-page px-4 pb-16 pt-28 sm:px-6 lg:px-8">
+      <div className="min-h-screen bg-page px-4 pb-16 pt-28 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-xl rounded-3xl border border-border-light bg-white p-8 text-center shadow-sm">
           <CircleAlert
             aria-hidden="true"
@@ -250,7 +250,7 @@ export default function OrderDetailContent() {
             </button>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -267,7 +267,7 @@ export default function OrderDetailContent() {
   ];
 
   return (
-    <main className="min-h-screen bg-page pb-16 pt-24 text-ink">
+    <div className="min-h-screen bg-page pb-16 pt-24 text-ink">
       <div className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
           <nav className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -726,6 +726,6 @@ export default function OrderDetailContent() {
           </aside>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

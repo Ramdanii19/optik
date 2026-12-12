@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { logoutUser } from "@/services/userService";
+import { getCurrentUser, logoutUser, subscribeToAuthChanges } from "@/services/userService";
+import { fetchLenses } from "@/features/lens/services/lensService";
+import { validatePrescriptionAndPd } from "@/features/lens/utils/validateOrderInput";
 import {
   ArrowLeft,
   ArrowRight,
@@ -28,7 +30,7 @@ import PrescriptionTable, {
 import OrderStepper from "@/features/lens/components/OrderStepper";
 import PupilDistanceFields from "@/features/lens/components/PupilDistanceFields";
 import {
-  frameLensOptions as lensOptions,
+  frameLensOptions as defaultLensOptions,
   frameLensSteps as steps,
 } from "@/features/lens/data/orderForms";
 import {
@@ -62,6 +64,12 @@ function rupiah(value: number) {
 
 export default function FrameLensOrderForm() {
   const router = useRouter();
+  const currentUser = useSyncExternalStore(
+    subscribeToAuthChanges,
+    getCurrentUser,
+    () => null
+  );
+  const [lensOptions, setLensOptions] = useState(defaultLensOptions);
   const [step, setStep] = useState(1);
 
   const [mode, setMode] = useState<"manual" | "upload">(
@@ -114,10 +122,29 @@ export default function FrameLensOrderForm() {
 
   useEffect(() => {
     const controller = new AbortController();
+    fetchLenses(controller.signal)
+      .then((items) => {
+        if (items.length > 0) setLensOptions(items);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
     fetchFrames(controller.signal)
       .then((items) => {
         if (controller.signal.aborted) return;
         setFrames(items);
+        const requestedFrame =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("frame")
+            : null;
+        if (requestedFrame && items.some((frame) => frame.id === requestedFrame)) {
+          setFrameMode("catalog");
+          setSelectedFrameId(requestedFrame);
+          return;
+        }
         setSelectedFrameId((current) =>
           items.some((frame) => frame.id === current)
             ? current
@@ -230,57 +257,15 @@ export default function FrameLensOrderForm() {
       }
     }
 
-    for (const eye of ["od", "os"] as Eye[]) {
-      const data = prescription[eye];
-      const sph = data.sph.trim().replace(",", ".");
-      const cyl = data.cyl.trim().replace(",", ".");
-      const add = data.add.trim().replace(",", ".");
-
-      if (
-        (sph === "" && cyl === "") ||
-        (sph !== "" && !Number.isFinite(Number(sph)))
-      ) {
-        setError("Isi SPH atau CYL untuk masing-masing mata. Isi 0 jika plano.");
-        return false;
-      }
-
-      if (
-        (cyl !== "" && !Number.isFinite(Number(cyl))) ||
-        (add !== "" && !Number.isFinite(Number(add)))
-      ) {
-        setError("Nilai CYL dan ADD harus berupa angka.");
-        return false;
-      }
-
-      if (
-        cyl !== "" &&
-        Number(cyl) !== 0 &&
-        (!data.axis ||
-          !Number.isInteger(Number(data.axis)) ||
-          Number(data.axis) < 1 ||
-          Number(data.axis) > 180)
-      ) {
-        setError(
-          "AXIS wajib diisi antara 1–180 jika CYL tidak nol."
-        );
-
-        return false;
-      }
-    }
-
-    const validPD = totalPdMode
-      ? pdTotal.trim() !== "" &&
-        Number.isFinite(Number(pdTotal)) &&
-        Number(pdTotal) > 0
-      : pdRight.trim() !== "" &&
-        pdLeft.trim() !== "" &&
-        Number.isFinite(Number(pdRight)) &&
-        Number.isFinite(Number(pdLeft)) &&
-        Number(pdRight) > 0 &&
-        Number(pdLeft) > 0;
-
-    if (!validPD) {
-      setError("Masukkan nilai PD sesuai hasil pemeriksaan.");
+    const validationError = validatePrescriptionAndPd({
+      prescription,
+      totalPdMode,
+      pdRight,
+      pdLeft,
+      pdTotal,
+    });
+    if (validationError) {
+      setError(validationError);
       return false;
     }
 
@@ -440,8 +425,22 @@ export default function FrameLensOrderForm() {
   }
 
   return (
-    <main className="min-h-screen w-full bg-[#F8F9FA] text-[#1C2524]">
+    <div className="min-h-screen w-full bg-[#F8F9FA] text-[#1C2524]">
       <div className="w-full px-4 pb-20 pt-16 sm:px-8 sm:pt-20 lg:px-12">
+
+        {!currentUser && !finished && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <span>
+              Anda belum masuk. Masuk ke akun Anda terlebih dahulu agar pesanan dapat dikirim saat checkout.
+            </span>
+            <Link
+              href="/login"
+              className="inline-flex h-8 items-center rounded-lg bg-[#0F4C4A] px-3 font-semibold text-white hover:bg-[#0a3433]"
+            >
+              Masuk Sekarang
+            </Link>
+          </div>
+        )}
 
         <OrderStepper
           steps={steps}
@@ -1862,6 +1861,6 @@ export default function FrameLensOrderForm() {
         )}
 
       </div>
-    </main>
+    </div>
   );
 }

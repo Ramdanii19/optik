@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { logoutUser } from "@/services/userService";
+import { getCurrentUser, logoutUser, subscribeToAuthChanges } from "@/services/userService";
+import { fetchLenses } from "@/features/lens/services/lensService";
+import { validatePrescriptionAndPd } from "@/features/lens/utils/validateOrderInput";
 import PrescriptionTable, {
     emptyPrescription,
     prescriptionFields as fields,
@@ -15,7 +17,7 @@ import PrescriptionTable, {
 import OrderStepper from "@/features/lens/components/OrderStepper";
 import PupilDistanceFields from "@/features/lens/components/PupilDistanceFields";
 import {
-    lensOnlyOptions as lensOptions,
+    lensOnlyOptions as defaultLensOptions,
     lensOnlySteps as steps,
 } from "@/features/lens/data/orderForms";
 import {
@@ -49,6 +51,12 @@ function rupiah(value: number) {
 
 export default function LensOrderForm() {
     const router = useRouter();
+    const currentUser = useSyncExternalStore(
+        subscribeToAuthChanges,
+        getCurrentUser,
+        () => null
+    );
+    const [lensOptions, setLensOptions] = useState(defaultLensOptions);
     const [step, setStep] = useState(1);
     const [mode, setMode] = useState<"manual" | "upload">("manual");
 
@@ -79,6 +87,18 @@ export default function LensOrderForm() {
     const [consent, setConsent] = useState(false);
     const [error, setError] = useState("");
     const [finished, setFinished] = useState(false);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        fetchLenses(controller.signal)
+            .then((items) => {
+                if (items.length > 0) {
+                    setLensOptions(items);
+                }
+            })
+            .catch(() => {});
+        return () => controller.abort();
+    }, []);
 
     const lens =
         lensOptions.find((item) => item.id === selectedLens) ??
@@ -148,50 +168,15 @@ export default function LensOrderForm() {
             }
         }
 
-        for (const eye of ["od", "os"] as Eye[]) {
-            const data = prescription[eye];
-            const sph = data.sph.trim().replace(",", ".");
-            const cyl = data.cyl.trim().replace(",", ".");
-            const add = data.add.trim().replace(",", ".");
-
-            if (
-                (sph === "" && cyl === "") ||
-                (sph !== "" && !Number.isFinite(Number(sph)))
-            ) {
-                setError("Isi SPH atau CYL untuk masing-masing mata. Isi 0 jika plano.");
-                return false;
-            }
-
-            if (
-                (cyl !== "" && !Number.isFinite(Number(cyl))) ||
-                (add !== "" && !Number.isFinite(Number(add)))
-            ) {
-                setError("Nilai CYL dan ADD harus berupa angka.");
-                return false;
-            }
-
-            if (
-                cyl !== "" &&
-                Number(cyl) !== 0 &&
-                (!data.axis ||
-                    !Number.isInteger(Number(data.axis)) ||
-                    Number(data.axis) < 1 ||
-                    Number(data.axis) > 180)
-            ) {
-                setError("AXIS wajib diisi antara 1–180 jika CYL tidak nol.");
-                return false;
-            }
-        }
-
-        if (
-            totalPdMode
-                ? !pdTotal || Number(pdTotal) <= 0
-                : !pdRight ||
-                !pdLeft ||
-                Number(pdRight) <= 0 ||
-                Number(pdLeft) <= 0
-        ) {
-            setError("Masukkan nilai PD sesuai hasil pemeriksaan.");
+        const validationError = validatePrescriptionAndPd({
+            prescription,
+            totalPdMode,
+            pdRight,
+            pdLeft,
+            pdTotal,
+        });
+        if (validationError) {
+            setError(validationError);
             return false;
         }
 
@@ -239,18 +224,23 @@ export default function LensOrderForm() {
         }
 
         if (step === 2) {
+            const widthNum = Number(frameWidth);
+            if (!frameWidth.trim() || !Number.isInteger(widthNum) || widthNum <= 0) {
+                setError("Lebar lensa (A) wajib diisi dengan angka bulat positif dalam milimeter.");
+                return;
+            }
             if (
-                !frameWidth ||
-                !bridgeWidth ||
-                !frameHeight ||
-                Number(frameWidth) <= 0 ||
-                Number(bridgeWidth) <= 0 ||
-                Number(frameHeight) <= 0 ||
-                !Number.isInteger(Number(frameWidth)) ||
-                !Number.isInteger(Number(bridgeWidth)) ||
-                !Number.isInteger(Number(frameHeight))
+                bridgeWidth.trim() !== "" &&
+                (!Number.isInteger(Number(bridgeWidth)) || Number(bridgeWidth) <= 0)
             ) {
-                setError("Isi seluruh ukuran frame dengan angka bulat dalam milimeter.");
+                setError("Jembatan hidung harus berupa angka bulat positif dalam milimeter.");
+                return;
+            }
+            if (
+                frameHeight.trim() !== "" &&
+                (!Number.isInteger(Number(frameHeight)) || Number(frameHeight) <= 0)
+            ) {
+                setError("Tinggi lensa (B) harus berupa angka bulat positif dalam milimeter.");
                 return;
             }
         }
@@ -317,8 +307,22 @@ export default function LensOrderForm() {
     }
 
     return (
-        <main className="min-h-screen bg-[#F8F9FA] text-gray-900">
+        <div className="min-h-screen bg-[#F8F9FA] text-gray-900">
             <div className="w-full px-4 pb-20 pt-16 sm:px-8 sm:pt-20 lg:px-12">
+
+                {!currentUser && !finished && (
+                    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                        <span>
+                            Anda belum masuk. Masuk ke akun Anda terlebih dahulu agar pesanan dapat dikirim saat checkout.
+                        </span>
+                        <Link
+                            href="/login"
+                            className="inline-flex h-8 items-center rounded-lg bg-[#0F4C4A] px-3 font-semibold text-white hover:bg-[#0a3433]"
+                        >
+                            Masuk Sekarang
+                        </Link>
+                    </div>
+                )}
 
                 <OrderStepper
                     steps={steps}
@@ -1166,6 +1170,6 @@ export default function LensOrderForm() {
                     </div>
                 )}
             </div>
-        </main>
+        </div>
     );
 }
