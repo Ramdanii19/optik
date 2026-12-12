@@ -1,7 +1,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ShoppingBag, ShoppingCart, Sparkles } from "lucide-react";
+import RatingStars from "@/components/custom-ui/RatingStars";
 import type { Frame } from "@/features/catalog/data/frames";
+import type { ReviewSummary } from "@/features/reviews/services/reviewService";
 
 const rupiah = new Intl.NumberFormat("id-ID", {
   style: "currency",
@@ -9,17 +11,26 @@ const rupiah = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 0,
 });
 
-function RatingStars() {
-  return <span className="text-base leading-none text-amber-400">★★★★★</span>;
+interface FramePurchasePanelProps {
+  frame: Frame;
+  reviewSummary?: ReviewSummary | null;
+  isLoadingReviews?: boolean;
 }
 
-export default function FramePurchasePanel({ frame }: { frame: Frame }) {
+export default function FramePurchasePanel({
+  frame,
+  reviewSummary = null,
+  isLoadingReviews = false,
+}: FramePurchasePanelProps) {
   const [notice, setNotice] = useState("");
 
   function showNotice(message: string) {
     setNotice(message);
     setTimeout(() => setNotice(""), 2500);
   }
+
+  const averageRating = reviewSummary?.average ?? 0;
+  const reviewCount = reviewSummary?.count ?? 0;
 
   return (
     <div className="flex min-w-0 flex-col space-y-6 lg:col-span-5">
@@ -28,11 +39,23 @@ export default function FramePurchasePanel({ frame }: { frame: Frame }) {
       </h1>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <RatingStars />
+        <RatingStars
+          className="text-amber-400"
+          label={
+            reviewSummary?.average !== null &&
+            reviewSummary?.average !== undefined
+              ? `Rating ${reviewSummary.average} dari 5 bintang`
+              : "Belum ada rating"
+          }
+          rating={averageRating}
+        />
         <span className="text-xs font-medium text-gray-700 sm:text-sm">
-          4,8 (24 ulasan pelanggan)
+          {isLoadingReviews
+            ? "Memuat ulasan..."
+            : reviewCount > 0 && reviewSummary?.average !== null
+              ? `${reviewSummary?.average.toFixed(1).replace(".", ",")} (${reviewCount} ulasan pelanggan)`
+              : "Belum ada ulasan"}
         </span>
-        <span className="text-[10px] text-gray-400">Data contoh</span>
       </div>
 
       <div className="space-y-1.5">
