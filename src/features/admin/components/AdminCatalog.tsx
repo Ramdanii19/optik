@@ -299,27 +299,20 @@ export default function AdminCatalog() {
                 />
             </div>
 
-            {/* INFORMASI INTEGRASI */}
-
-            <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                <Icon
-                    name="info"
-                    className="text-amber-700"
-                />
-
-                <div className="text-sm text-amber-800">
+            {/* TODO: Integrasikan API tambah, edit, dan hapus frame. */}
+            <div className="mb-5 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-800">
+                <Icon name="info" />
+                <div>
                     <p className="font-semibold">
-                        Integrasi katalog admin
+                        Pengelolaan Katalog
                     </p>
-
-                    <p className="mt-1 text-xs leading-relaxed">
-                        Daftar frame diambil dari backend. Fitur tambah,
-                        edit, hapus, dan generate asset masih menunggu
-                        API pengelolaan katalog.
+                    <p className="mt-1 text-sm">
+                        Fitur tambah, edit, dan hapus produk masih
+                        dalam pengembangan.
                     </p>
                 </div>
             </div>
-
+            
             {/* SEARCH DAN FILTER */}
 
             <section className={card}>

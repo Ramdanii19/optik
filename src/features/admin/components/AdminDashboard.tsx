@@ -628,10 +628,6 @@ export default function AdminDashboard() {
       {/* Statistik utama */}
       {summary && (
         <>
-          <p className="mb-3 text-xs text-slate-500">
-            Ringkasan berdasarkan data
-            yang dikembalikan backend.
-          </p>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Stat
