@@ -139,21 +139,21 @@ export default function SiteNavbar() {
         </nav>
 
         <div className="hidden items-center justify-end gap-3 lg:flex">
-          <Link
-            aria-label={`Keranjang${cartCount > 0 ? ` (${cartCount} item)` : ""}`}
-            className="relative inline-flex size-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-accent-gold"
-            href="/keranjang"
-            title="Keranjang"
-          >
-            <ShoppingCart aria-hidden="true" className="size-5" />
-            {cartCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-accent-gold px-1 text-[10px] font-bold leading-4 text-primary-dark">
-                {cartCount}
-              </span>
-            )}
-          </Link>
           {currentUser ? (
             <>
+              <Link
+                aria-label={`Keranjang${cartCount > 0 ? ` (${cartCount} item)` : ""}`}
+                className="relative inline-flex size-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-accent-gold"
+                href="/keranjang"
+                title="Keranjang"
+              >
+                <ShoppingCart aria-hidden="true" className="size-5" />
+                {cartCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-accent-gold px-1 text-[10px] font-bold leading-4 text-primary-dark">
+                    {cartCount}
+                  </span>
+                )}
+              </Link>
               <div className="relative">
                 <button
                   aria-label="Profil"
