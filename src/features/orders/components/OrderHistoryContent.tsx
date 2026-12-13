@@ -239,7 +239,7 @@ export default function OrderHistoryContent() {
       aria-labelledby="order-history-heading"
       className="min-h-[75vh] bg-page px-5 pb-16 pt-28 sm:px-8 sm:pb-20 sm:pt-32 lg:px-10"
     >
-      <div className="mx-auto max-w-6xl">
+      <div className="w-full">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-main transition-colors hover:text-accent-amber"
           href="/"
