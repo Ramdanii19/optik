@@ -265,8 +265,8 @@ function OrderInputForm() {
 
   const submittedRef = useRef(false);
 
-  const presetApplied = useRef(false);
-  const editedRef = useRef(false);
+  const [presetApplied, setPresetApplied] = useState(false);
+  const [edited, setEdited] = useState(false);
   const [presetReady, setPresetReady] = useState(!repeatId && !customerId);
   const presetError = !presetReady && !ordersLoading && !customersLoading && !productsLoading
     ? ordersError || customersError || (!repeat && repeatId ? "Pesanan sebelumnya tidak ditemukan." : !preset ? "Pelanggan tidak ditemukan." : "")
@@ -355,74 +355,58 @@ function OrderInputForm() {
   // ISI DATA PESANAN ULANG / PELANGGAN
   // ========================================
 
-  useEffect(() => {
-    if (
-      presetApplied.current ||
-      ordersLoading ||
-      customersLoading ||
-      productsLoading ||
-      !!productsError ||
-      !!customersError ||
-      !!ordersError
-    ) {
-      return;
-    }
+  const canApplyPreset =
+    !presetApplied &&
+    !ordersLoading &&
+    !customersLoading &&
+    !productsLoading &&
+    !productsError &&
+    !customersError &&
+    !ordersError &&
+    (!!repeatId || !!customerId) &&
+    (!repeatId || !!repeat) &&
+    !!preset;
 
-    if ((!repeatId && !customerId) || (repeatId && !repeat) || !preset) {
-      return;
-    }
-
-    presetApplied.current = true;
+  if (canApplyPreset) {
+    setPresetApplied(true);
     setPresetReady(true);
-    if (editedRef.current) return;
 
-    setForm((previous) => ({
-      ...previous,
+    if (!edited) {
+      setForm((previous) => ({
+        ...previous,
 
-      name: previous.name || preset?.name || "",
+        name: previous.name || preset?.name || "",
 
-      phone:
-        previous.phone || preset?.phone || "",
+        phone:
+          previous.phone || preset?.phone || "",
 
-      doctor:
-        previous.doctor || repeat?.doctor || "",
+        doctor:
+          previous.doctor || repeat?.doctor || "",
 
-      type:
-        repeat?.type ?? previous.type,
+        type:
+          repeat?.type ?? previous.type,
 
-      frameId:
-        frames.find(
-          (f) =>
-            f.id === repeat?.frameId ||
-            f.name === repeat?.frame
-        )?.id ?? previous.frameId,
+        frameId:
+          frames.find(
+            (f) =>
+              f.id === repeat?.frameId ||
+              f.name === repeat?.frame
+          )?.id ?? previous.frameId,
 
-      lensId:
-        lenses.find(
-          (l) =>
-            l.id === repeat?.lensId ||
-            l.name === repeat?.lens
-        )?.id ?? previous.lensId,
+        lensId:
+          lenses.find(
+            (l) =>
+              l.id === repeat?.lensId ||
+              l.name === repeat?.lens
+          )?.id ?? previous.lensId,
 
-      rx:
-        repeat?.rx ?? previous.rx,
-    }));
+        rx:
+          repeat?.rx ?? previous.rx,
+      }));
 
-    setReviewed(false);
-  }, [
-    repeat,
-    preset,
-    ordersLoading,
-    customersLoading,
-    customersError,
-    ordersError,
-    productsError,
-    repeatId,
-    customerId,
-    productsLoading,
-    frames,
-    lenses,
-  ]);
+      setReviewed(false);
+    }
+  }
 
   // ========================================
   // UPDATE FORM
@@ -439,7 +423,7 @@ function OrderInputForm() {
       return;
     }
 
-    editedRef.current = true;
+    setEdited(true);
     setForm((previous) => ({
       ...previous,
       [key]: value,

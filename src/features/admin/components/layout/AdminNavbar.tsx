@@ -54,7 +54,13 @@ export default function AdminNavbar({
   >(null);
 
   const [profile, setProfile] =
-    useState<AuthUser | null>(null);
+    useState<AuthUser | null>(() => {
+      const currentUser = getCurrentUser();
+
+      return currentUser?.role === "admin"
+        ? currentUser
+        : null;
+    });
 
   const [loggingOut, setLoggingOut] =
     useState(false);
@@ -78,12 +84,6 @@ export default function AdminNavbar({
 
   useEffect(() => {
     const controller = new AbortController();
-
-    const currentUser = getCurrentUser();
-
-    if (currentUser?.role === "admin") {
-      setProfile(currentUser);
-    }
 
     const loadProfile = async () => {
       try {

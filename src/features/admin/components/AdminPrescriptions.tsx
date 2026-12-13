@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useAdmin } from "../context/AdminContext";
 import type { Order, Rx } from "../types/admin";
@@ -256,11 +256,15 @@ export default function AdminPrescriptions() {
   // SINKRONISASI PARAMETER PELANGGAN
   // ========================================
 
-  useEffect(() => {
+  const [lastCustomerParam, setLastCustomerParam] =
+    useState(customerParam);
+
+  if (lastCustomerParam !== customerParam) {
+    setLastCustomerParam(customerParam);
     setPicked(customerParam);
     setPickedOrder(null);
     setPhoto("");
-  }, [customerParam]);
+  }
 
   // ========================================
   // DATA RESEP BACKEND

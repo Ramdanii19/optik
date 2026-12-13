@@ -102,16 +102,25 @@ export function useAdminCustomers(
     useState(0);
 
   const refresh = useCallback(() => {
+    setLoading(true);
+    setError("");
+    setErrorStatus(null);
     setRevision((value) => value + 1);
   }, []);
+
+  const [lastSearch, setLastSearch] =
+    useState(search);
+
+  if (lastSearch !== search) {
+    setLastSearch(search);
+    setLoading(true);
+    setError("");
+    setErrorStatus(null);
+  }
 
   useEffect(() => {
     const controller =
       new AbortController();
-
-    setLoading(true);
-    setError("");
-    setErrorStatus(null);
 
     const loadCustomers = async () => {
       try {

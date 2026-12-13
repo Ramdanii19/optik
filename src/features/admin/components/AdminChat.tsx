@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -197,7 +196,7 @@ export default function AdminChat() {
   const [query, setQuery] = useState("");
 
   const [opened, setOpened] =
-    useState<string[]>([]);
+    useState<string[]>(readOpened);
 
   const loading =
     ordersLoading || customersLoading;
@@ -216,14 +215,6 @@ export default function AdminChat() {
   const storeName =
     settings.profile.name?.trim() ||
     "Optik ABC";
-
-  // ========================================
-  // LOAD RIWAYAT CHAT
-  // ========================================
-
-  useEffect(() => {
-    setOpened(readOpened());
-  }, []);
 
   // ========================================
   // DATA PELANGGAN BACKEND

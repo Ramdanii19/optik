@@ -80,12 +80,55 @@ export type NewOrder = Omit<
 >;
 
 // ========================================
+// DATA LOKAL
+// ========================================
+
+// Hanya dipanggil di browser, karena AdminProvider baru
+// dirender setelah AdminAuthGuard memverifikasi admin.
+function loadState(): State {
+  let saved: Partial<State> | null = null;
+
+  try {
+    saved = JSON.parse(
+      localStorage.getItem(KEY) ?? "null"
+    );
+  } catch {
+    saved = null;
+  }
+
+  return {
+    orders: Array.isArray(saved?.orders)
+      ? saved.orders
+      : SEED.orders,
+
+    customers: Array.isArray(saved?.customers)
+      ? saved.customers
+      : SEED.customers,
+
+    notifications: Array.isArray(
+      saved?.notifications
+    )
+      ? saved.notifications
+      : SEED.notifications,
+
+    staff: Array.isArray(saved?.staff)
+      ? saved.staff
+      : SEED.staff,
+
+    settings: {
+      ...SEED.settings,
+      ...(saved?.settings ?? {}),
+    },
+  };
+}
+
+// ========================================
 // STORE ADMIN
 // ========================================
 
 function useStore() {
   const [state, setState] =
-    useState<State | null>(null);
+    useState<State>(loadState);
 
   const [toast, setToast] = useState("");
 
@@ -129,50 +172,7 @@ function useStore() {
     refresh: refreshCustomers,
   } = useAdminCustomers();
 
-  // ========================================
-  // DATA LOKAL
-  // ========================================
-
   useEffect(() => {
-    let saved: Partial<State> | null = null;
-
-    try {
-      saved = JSON.parse(
-        localStorage.getItem(KEY) ?? "null"
-      );
-    } catch {
-      saved = null;
-    }
-
-    setState({
-      orders: Array.isArray(saved?.orders)
-        ? saved.orders
-        : SEED.orders,
-
-      customers: Array.isArray(saved?.customers)
-        ? saved.customers
-        : SEED.customers,
-
-      notifications: Array.isArray(
-        saved?.notifications
-      )
-        ? saved.notifications
-        : SEED.notifications,
-
-      staff: Array.isArray(saved?.staff)
-        ? saved.staff
-        : SEED.staff,
-
-      settings: {
-        ...SEED.settings,
-        ...(saved?.settings ?? {}),
-      },
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!state) return;
-
     try {
       localStorage.setItem(
         KEY,
@@ -260,7 +260,7 @@ function useStore() {
       new Map<string, Order>();
 
     // Pertahankan pesanan lokal lama.
-    (state?.orders ?? []).forEach((order) => {
+    state.orders.forEach((order) => {
       if (order.source !== "backend") {
         orderMap.set(order.id, order);
       }
@@ -278,7 +278,7 @@ function useStore() {
         new Date(b.createdAt).getTime() -
         new Date(a.createdAt).getTime()
     );
-  }, [backendOrders, state?.orders]);
+  }, [backendOrders, state.orders]);
 
   // ========================================
   // GABUNGKAN PELANGGAN
@@ -291,7 +291,7 @@ function useStore() {
 
       // Pelanggan lokal untuk kompatibilitas
       // dengan pesanan lama.
-      (state?.customers ?? []).forEach(
+      state.customers.forEach(
         (customer) => {
           customerMap.set(
             customer.id,
@@ -314,7 +314,7 @@ function useStore() {
         customerMap.values()
       );
     },
-    [backendCustomers, state?.customers]
+    [backendCustomers, state.customers]
   );
 
   // ========================================
@@ -333,9 +333,7 @@ function useStore() {
   const update = (
     fn: (s: State) => Partial<State>
   ) => {
-    setState((s) =>
-      s ? { ...s, ...fn(s) } : s
-    );
+    setState((s) => ({ ...s, ...fn(s) }));
   };
 
   // ========================================
@@ -1027,14 +1025,6 @@ export function AdminProvider({
 }) {
   const { state, ...actions } =
     useStore();
-
-  if (!state) {
-    return (
-      <div className="p-10 text-slate-500">
-        Memuat data toko…
-      </div>
-    );
-  }
 
   return (
     <AdminContext.Provider

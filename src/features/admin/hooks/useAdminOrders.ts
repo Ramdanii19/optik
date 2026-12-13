@@ -20,14 +20,12 @@ import type {
   AdminPagination,
 } from "../types/admin";
 
-export function useAdminOrders(
-  enabled = true
-) {
+export function useAdminOrders() {
   const [orders, setOrders] =
     useState<AdminOrderRecord[]>([]);
 
   const [loading, setLoading] =
-    useState(enabled);
+    useState(true);
 
   const [error, setError] = useState("");
 
@@ -41,26 +39,16 @@ export function useAdminOrders(
     useState(0);
 
   const refresh = useCallback(() => {
+    setLoading(true);
+    setError("");
+    setErrorStatus(null);
     setRevision((value) => value + 1);
   }, []);
 
   useEffect(() => {
-    if (!enabled) {
-      setOrders([]);
-      setLoading(false);
-      setError("");
-      setErrorStatus(null);
-      setPagination(null);
-      return;
-    }
-
     const controller = new AbortController();
 
     const loadOrders = async () => {
-      setLoading(true);
-      setError("");
-      setErrorStatus(null);
-
       try {
         const allOrders: AdminOrderRecord[] =
           [];
@@ -172,7 +160,7 @@ export function useAdminOrders(
     void loadOrders();
 
     return () => controller.abort();
-  }, [enabled, revision]);
+  }, [revision]);
 
   return {
     orders,
