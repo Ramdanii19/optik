@@ -30,6 +30,7 @@ import {
   type OrderStatus,
 } from "@/features/orders/services/orderService";
 import { getCurrentUser, logoutUser } from "@/services/userService";
+import QrisQrCode from "./QrisQrCode";
 
 const cardClass =
   "rounded-2xl border border-border-light bg-white p-6 shadow-sm";
@@ -164,7 +165,7 @@ export default function OrderDetailContent() {
       const updated = await payOrder(order.code);
       setOrder(updated);
       setPaymentInfo(null);
-      toast.success("Pembayaran simulasi berhasil", {
+      toast.success("Pembayaran berhasil", {
         description: `Status pesanan sekarang: ${ORDER_STATUS_META[updated.status].label}.`,
       });
     } catch (error) {
@@ -608,7 +609,7 @@ export default function OrderDetailContent() {
                     ? `Lunas pada ${formatDateTime(order.paidAt)}`
                     : order.status === "CANCELLED"
                       ? "Pesanan dibatalkan"
-                      : "Menunggu pembayaran QRIS simulasi"}
+                      : "Menunggu pembayaran QRIS"}
                 </p>
               </div>
 
@@ -616,12 +617,13 @@ export default function OrderDetailContent() {
                 <div className="mt-5 space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 print:hidden">
                   <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
                     <QrCode aria-hidden="true" className="size-4" />
-                    Pembayaran QRIS (Simulasi)
+                    Pembayaran QRIS
                   </div>
                   {paymentInfo && (
-                    <p className="break-all rounded-lg bg-white px-2.5 py-2 font-mono text-[11px] text-ink">
-                      {paymentInfo.qrString}
-                    </p>
+                    <QrisQrCode
+                      amount={paymentInfo.amount}
+                      qrString={paymentInfo.qrString}
+                    />
                   )}
                   <button
                     className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-main px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
@@ -637,7 +639,7 @@ export default function OrderDetailContent() {
                     )}
                     {isPaying
                       ? "Memproses Pembayaran..."
-                      : "Sudah Bayar (Simulasi QRIS)"}
+                      : "Sudah Bayar"}
                   </button>
                 </div>
               )}

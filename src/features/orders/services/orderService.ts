@@ -24,7 +24,7 @@ export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusMeta> = {
   PENDING_PAYMENT: {
     value: "PENDING_PAYMENT",
     label: "Menunggu Pembayaran",
-    description: "Selesaikan pembayaran QRIS simulasi agar pesanan segera diproses.",
+    description: "Selesaikan pembayaran QRIS agar pesanan segera diproses.",
     badgeClass: "border-amber-200 bg-amber-50 text-amber-800",
     dotClass: "bg-amber-500",
   },
