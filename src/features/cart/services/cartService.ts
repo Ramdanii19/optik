@@ -126,7 +126,7 @@ export function subscribeToCart(onChange: () => void) {
 }
 
 export async function addToCart(
-  frame: Frame
+  frame: Pick<Frame, "id">
 ): Promise<{ added: boolean; count: number }> {
   const data = await requestSavedFrames("/api/cart", "", {
     method: "POST",

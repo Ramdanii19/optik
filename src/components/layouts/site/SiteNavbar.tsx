@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
+  Heart,
   LogOut,
   Menu,
   ScanFace,
@@ -23,6 +24,11 @@ import {
   getEmptyCartItems,
   subscribeToCart,
 } from "@/features/cart/services/cartService";
+import {
+  getEmptyFavoriteFrameIds,
+  getFavoriteFrameIds,
+  subscribeToFavorites,
+} from "@/features/catalog/services/favoriteService";
 
 const navigation = [
   { label: "Beranda", href: "/#home", match: (p: string) => p === "/" },
@@ -62,6 +68,12 @@ export default function SiteNavbar() {
     getEmptyCartItems
   );
   const cartCount = cartItems.length;
+  const favoriteIds = useSyncExternalStore(
+    subscribeToFavorites,
+    getFavoriteFrameIds,
+    getEmptyFavoriteFrameIds
+  );
+  const favoriteCount = favoriteIds.length;
 
   useEffect(() => {
     const updateScrollState = () => setIsScrolled(window.scrollY > 12);
@@ -141,6 +153,19 @@ export default function SiteNavbar() {
         <div className="hidden items-center justify-end gap-3 lg:flex">
           {currentUser ? (
             <>
+              <Link
+                aria-label={`Favorit${favoriteCount > 0 ? ` (${favoriteCount} item)` : ""}`}
+                className="relative inline-flex size-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-accent-gold"
+                href="/favorit"
+                title="Favorit"
+              >
+                <Heart aria-hidden="true" className="size-5" />
+                {favoriteCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-4 text-white">
+                    {favoriteCount}
+                  </span>
+                )}
+              </Link>
               <Link
                 aria-label={`Keranjang${cartCount > 0 ? ` (${cartCount} item)` : ""}`}
                 className="relative inline-flex size-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-accent-gold"
@@ -265,6 +290,15 @@ export default function SiteNavbar() {
             {currentUser ? (
               <>
                 <Link
+                  aria-label={`Favorit${favoriteCount > 0 ? ` (${favoriteCount} item)` : ""}`}
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 text-sm font-semibold text-white"
+                  href="/favorit"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  <Heart aria-hidden="true" className="size-4" />
+                  Favorit{favoriteCount > 0 ? ` (${favoriteCount})` : ""}
+                </Link>
+                <Link
                   aria-label={`Keranjang${cartCount > 0 ? ` (${cartCount} item)` : ""}`}
                   className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-accent-gold text-sm font-semibold text-primary-dark"
                   href="/keranjang"
@@ -277,7 +311,7 @@ export default function SiteNavbar() {
                   aria-label="Profil"
                   aria-expanded={isProfileOpen}
                   aria-haspopup="menu"
-                  className="mx-auto inline-flex size-10 items-center justify-center rounded-full text-white"
+                  className="col-span-2 mx-auto inline-flex size-10 items-center justify-center rounded-full text-white"
                   onClick={() => setIsProfileOpen((open) => !open)}
                   type="button"
                 >

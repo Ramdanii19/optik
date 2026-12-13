@@ -19,7 +19,7 @@ const photoGuidelines = [
 export default function FaceMatchPhotoGuide() {
   return (
     <aside>
-      <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary-mint">
+      <p className="mb-2.5 text-xs font-bold uppercase tracking-[0.18em] text-primary-mint">
         Panduan foto ideal
       </p>
       <Card className="gap-0 rounded-2xl border border-white/10 bg-white/10 p-3 text-white shadow-xl shadow-black/10 ring-0 backdrop-blur-md sm:p-4">
@@ -29,15 +29,15 @@ export default function FaceMatchPhotoGuide() {
               className="flex gap-2 rounded-xl border border-white/5 bg-white/5 p-2.5"
               key={title}
             >
-              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-mint/20 text-primary-mint">
-                <CheckCircle2 aria-hidden="true" className="size-3.5" />
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-mint/20 text-primary-mint">
+                <CheckCircle2 aria-hidden="true" className="size-4" />
               </span>
               <div>
-                <CardTitle className="text-[9px] font-bold leading-4 text-white">
+                <CardTitle className="text-sm font-bold leading-5 text-white">
                   <span className="sr-only">Langkah {index + 1}: </span>
                   {title}
                 </CardTitle>
-                <p className="mt-1 text-[9px] leading-[1.45] text-white/70">
+                <p className="mt-1 text-xs leading-5 text-white/75">
                   {description}
                 </p>
               </div>

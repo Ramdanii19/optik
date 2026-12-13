@@ -1,10 +1,17 @@
-import { requestSavedFrames } from "@/lib/savedFramesApi";
+import {
+  requestSavedFrames,
+  type SavedFrameItem,
+} from "@/lib/savedFramesApi";
 import { getAuthToken, subscribeToAuthChanges } from "@/services/userService";
+
+export type FavoriteItem = SavedFrameItem;
 
 const LEGACY_FAVORITES_KEY = "optik-favorite-frames";
 const FAVORITES_CHANGE_EVENT = "optik:favorites-change";
 const EMPTY_IDS: string[] = [];
+const EMPTY_ITEMS: FavoriteItem[] = [];
 
+let currentItems: FavoriteItem[] = EMPTY_ITEMS;
 let currentIds: string[] = EMPTY_IDS;
 let loadedToken: string | null = null;
 let pendingFetch: Promise<string[]> | null = null;
@@ -16,8 +23,9 @@ function notifyFavoritesChange() {
   }
 }
 
-function setFavoriteIds(ids: string[]) {
-  currentIds = ids;
+function setFavorites(items: FavoriteItem[]) {
+  currentItems = items;
+  currentIds = items.map((item) => item.id);
   notifyFavoritesChange();
 }
 
@@ -41,8 +49,8 @@ export async function refreshFavorites(): Promise<string[]> {
   const token = getAuthToken();
   if (!token) {
     loadedToken = null;
-    if (currentIds.length > 0) {
-      setFavoriteIds(EMPTY_IDS);
+    if (currentItems.length > 0) {
+      setFavorites(EMPTY_ITEMS);
     }
     return EMPTY_IDS;
   }
@@ -61,9 +69,8 @@ export async function refreshFavorites(): Promise<string[]> {
           : await requestSavedFrames("/api/favorites");
 
       loadedToken = token;
-      const ids = data.items.map((item) => item.id);
-      setFavoriteIds(ids);
-      return ids;
+      setFavorites(data.items);
+      return currentIds;
     } catch {
       return currentIds;
     } finally {
@@ -82,13 +89,21 @@ function ensureAuthListener() {
     if (!token) {
       loadedToken = null;
       pendingFetch = null;
-      if (currentIds.length > 0) {
-        setFavoriteIds(EMPTY_IDS);
+      if (currentItems.length > 0) {
+        setFavorites(EMPTY_ITEMS);
       }
     } else if (token !== loadedToken) {
       void refreshFavorites();
     }
   });
+}
+
+export function getFavoriteItems(): FavoriteItem[] {
+  return currentItems;
+}
+
+export function getEmptyFavoriteItems(): FavoriteItem[] {
+  return EMPTY_ITEMS;
 }
 
 export function getFavoriteFrameIds(): string[] {
@@ -128,7 +143,14 @@ export async function toggleFavoriteFrame(frameId: string): Promise<boolean> {
       });
 
   loadedToken = getAuthToken();
-  const nextIds = data.items.map((item) => item.id);
-  setFavoriteIds(nextIds);
-  return nextIds.includes(frameId);
+  setFavorites(data.items);
+  return currentIds.includes(frameId);
+}
+
+export async function clearFavorites(): Promise<void> {
+  const data = await requestSavedFrames("/api/favorites", "", {
+    method: "DELETE",
+  });
+  loadedToken = getAuthToken();
+  setFavorites(data.items);
 }

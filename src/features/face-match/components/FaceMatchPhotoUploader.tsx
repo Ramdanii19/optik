@@ -69,7 +69,7 @@ export default function FaceMatchPhotoUploader({
   return (
     <div className="space-y-4">
       <div>
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary-mint">
+        <p className="mb-2.5 text-xs font-bold uppercase tracking-[0.18em] text-primary-mint">
           Atau unggah foto
         </p>
         <Card className="gap-0 rounded-2xl border border-white/10 bg-white/10 p-3 text-white shadow-xl shadow-black/10 ring-0 backdrop-blur-md sm:p-4">
@@ -87,17 +87,17 @@ export default function FaceMatchPhotoUploader({
               onDragOver={(event) => event.preventDefault()}
               onDrop={handleDrop}
             >
-              <span className="mb-2 flex size-9 items-center justify-center rounded-full bg-accent-gold/15 text-accent-gold">
+              <span className="mb-2.5 flex size-10 items-center justify-center rounded-full bg-accent-gold/15 text-accent-gold">
                 <ImagePlus aria-hidden="true" className="size-5" />
               </span>
-              <CardTitle className="text-xs font-bold text-white">
+              <CardTitle className="text-sm font-bold text-white sm:text-base">
                 Sudah punya foto?
               </CardTitle>
-              <p className="mt-1.5 max-w-[240px] text-[10px] leading-4 text-white/75">
+              <p className="mt-1.5 max-w-[260px] text-xs leading-5 text-white/75">
                 Foto wajah dari depan, JPG, PNG, atau WEBP hingga 8 MB.
               </p>
               <button
-                className="mt-3 inline-flex min-h-9 w-full max-w-[220px] items-center justify-center gap-2 rounded-lg bg-white px-4 text-xs font-bold text-primary-dark transition-colors hover:bg-primary-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="mt-3.5 inline-flex min-h-10 w-full max-w-[220px] items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-bold text-primary-dark transition-colors hover:bg-primary-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 onClick={() => fileInputRef.current?.click()}
                 type="button"
               >
@@ -117,13 +117,13 @@ export default function FaceMatchPhotoUploader({
         </Card>
       </div>
 
-      <Card className="gap-0 rounded-xl border border-accent-gold/25 bg-accent-gold/10 p-2.5 text-white ring-0">
-        <div className="flex gap-2">
+      <Card className="gap-0 rounded-xl border border-accent-gold/25 bg-accent-gold/10 p-3 text-white ring-0">
+        <div className="flex gap-2.5">
           <Lightbulb
             aria-hidden="true"
             className="mt-0.5 size-4 shrink-0 text-accent-gold"
           />
-          <p className="text-[10px] leading-4 text-white/80">
+          <p className="text-xs leading-5 text-white/85">
             Lepas kacamata dan pilih cahaya yang merata.
           </p>
         </div>
