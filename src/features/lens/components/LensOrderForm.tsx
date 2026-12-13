@@ -84,6 +84,36 @@ export default function LensOrderForm() {
     const [frameType, setFrameType] = useState("Full Rim");
 
     const [notes, setNotes] = useState("");
+    const [noteFile, setNoteFile] = useState<File | null>(null);
+    const [notePreview, setNotePreview] = useState("");
+    const [noteError, setNoteError] = useState("");
+
+    useEffect(() => {
+        if (!noteFile) {
+            setNotePreview("");
+            return;
+        }
+        const url = URL.createObjectURL(noteFile);
+        setNotePreview(url);
+        return () => URL.revokeObjectURL(url);
+    }, [noteFile]);
+
+    function selectNoteFile(selected?: File) {
+        if (!selected) return;
+        if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type) ||
+            selected.size === 0 || selected.size > 5 * 1024 * 1024) {
+            setNoteError("Gunakan JPG, PNG, atau WEBP maksimal 5 MB.");
+            return;
+        }
+        setNoteError("");
+        setNoteFile(selected);
+    }
+
+    function removeNoteFile() {
+        setNoteFile(null);
+        setNoteError("");
+        setError("");
+    }
     const [consent, setConsent] = useState(false);
     const [error, setError] = useState("");
     const [finished, setFinished] = useState(false);
@@ -249,6 +279,12 @@ export default function LensOrderForm() {
     }
 
     async function finishOrder() {
+        if (isSubmitting || isOcrLoading) return;
+        // Do not silently discard a selected attachment.
+        if (noteFile) {
+            setError("Lampiran foto belum dapat dikirim karena API belum tersedia. Hapus lampiran untuk melanjutkan pesanan dengan catatan teks.");
+            return;
+        }
         if (!consent) {
             setError("Setujui ketentuan pemesanan terlebih dahulu.");
             return;
@@ -959,6 +995,22 @@ export default function LensOrderForm() {
                                             className={inputClass}
                                         />
                                     </label>
+                                    <p className="mt-1 text-right text-xs text-gray-400">{notes.length}/500</p>
+                                    <div className="mt-5 rounded-xl border border-gray-200 p-4">
+                                        <h3 className="text-sm font-semibold">Lampiran Catatan (Opsional)</h3>
+                                        <p className="mt-1 text-xs text-gray-500">JPG, PNG, WEBP. Maksimal 5 MB.</p>
+                                        <label className="mt-3 flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 p-5 text-center">
+                                            {noteFile && notePreview ? (
+                                                /* eslint-disable-next-line @next/next/no-img-element */
+                                                <img src={notePreview} alt="Preview lampiran catatan" className="max-h-48 w-full object-contain" />
+                                            ) : <span className="text-3xl text-[#0F4C4A]">↑</span>}
+                                            <span className="text-sm font-semibold text-[#0F4C4A]">{noteFile ? "Ganti Foto" : "Pilih Foto Catatan"}</span>
+                                            <input type="file" aria-label="Pilih foto catatan" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => { selectNoteFile(event.target.files?.[0]); event.target.value = ""; }} />
+                                        </label>
+                                        {noteFile && <div className="mt-3 flex items-center justify-between gap-3 text-xs"><span className="min-w-0 break-all">{noteFile.name}</span><button type="button" onClick={removeNoteFile} className="shrink-0 font-semibold text-red-600">Hapus</button></div>}
+                                        {noteError && <p role="alert" className="mt-2 text-xs text-red-600">{noteError}</p>}
+                                        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">Mode preview: foto belum dapat dikirim ke admin. Catatan teks tetap dapat dikirim. Hapus foto sebelum konfirmasi pesanan.</p>
+                                    </div>
                                 </div>
                             )}
 
@@ -1088,6 +1140,18 @@ export default function LensOrderForm() {
                                             ))}
                                         </div>
 
+                                        {noteFile && (
+                                            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
+                                                <p className="font-semibold">Lampiran Catatan (Preview)</p>
+                                                {notePreview && (
+                                                    /* eslint-disable-next-line @next/next/no-img-element */
+                                                    <img src={notePreview} alt="Lampiran catatan" className="mt-3 max-h-40 w-full object-contain" />
+                                                )}
+                                                <p className="mt-2 break-all text-xs">{noteFile.name}</p>
+                                                <p className="mt-2 text-xs text-amber-800">Foto belum dapat dikirim. Hapus lampiran untuk melanjutkan pesanan.</p>
+                                                <button type="button" onClick={removeNoteFile} className="mt-2 text-xs font-semibold text-red-600 underline">Hapus Lampiran</button>
+                                            </div>
+                                        )}
                                         <button
                                             onClick={() => goToStep(2)}
                                             className="mt-4 text-xs font-semibold text-[#0F4C4A] underline"

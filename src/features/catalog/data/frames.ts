@@ -1,23 +1,24 @@
 
 export interface Frame {
-  id: string;
-  name: string;
-  description: string;
-  category: string;
-  material: string;
-  faceShapes: string[];
-  size: string;
-  price: number;
-  image: string;
-  style?: string;
-  inStock?: boolean;
-  weight?: string;
-  shape?: string;
-  color?: string;
-  gallery?: {
-    label: string;
-    src: string;
-  }[];
+    id: string;
+    name: string;
+    description: string;
+    category: string;
+    material: string;
+    faceShapes: string[];
+    size: string;
+    price: number;
+    image: string;
+    tryOnAsset?: string;
+    style?: string;
+    inStock?: boolean;
+    weight?: string;
+    shape?: string;
+    color?: string;
+    gallery?: {
+        label: string;
+        src: string;
+    }[];
 }
 
 export const MIN_PRICE = 0;

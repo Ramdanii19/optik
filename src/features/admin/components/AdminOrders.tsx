@@ -1020,6 +1020,23 @@ export default function AdminOrders() {
             <p className="text-sm">Catatan: {detail.note || "-"}</p>
           )}
 
+          {/* Lampiran catatan pelanggan: menunggu kontrak API */}
+          <section className="rounded-xl border border-slate-200 p-3 text-sm">
+            <div className="flex items-center gap-2 text-[#186764]">
+              <Icon name="attach_file" />
+              <b>Lampiran Catatan Pelanggan</b>
+            </div>
+            <div className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-4 text-center">
+              <Icon name="image" />
+              <p className="mt-2 font-medium text-slate-600">
+                Lampiran belum terintegrasi
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Foto catatan dapat ditampilkan setelah API lampiran pesanan tersedia.
+              </p>
+            </div>
+          </section>
+
           {/* Catatan revisi */}
           {detail.revisionNote && (
             <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
