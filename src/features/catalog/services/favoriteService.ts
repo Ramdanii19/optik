@@ -1,44 +1,98 @@
-const FAVORITES_KEY = "optik-favorite-frames";
-const FAVORITES_CHANGE_EVENT = "optik:favorites-change";
+import { requestSavedFrames } from "@/lib/savedFramesApi";
+import { getAuthToken, subscribeToAuthChanges } from "@/services/userService";
 
-let cachedRaw: string | null | undefined;
-let cachedIds: string[] = [];
+const LEGACY_FAVORITES_KEY = "optik-favorite-frames";
+const FAVORITES_CHANGE_EVENT = "optik:favorites-change";
 const EMPTY_IDS: string[] = [];
 
-function readFavoriteIds(): string[] {
-  if (typeof window === "undefined") return EMPTY_IDS;
+let currentIds: string[] = EMPTY_IDS;
+let loadedToken: string | null = null;
+let pendingFetch: Promise<string[]> | null = null;
+let authSubscribed = false;
 
-  let raw: string | null;
-  try {
-    raw = window.localStorage.getItem(FAVORITES_KEY);
-  } catch {
-    cachedRaw = null;
-    cachedIds = EMPTY_IDS;
-    return EMPTY_IDS;
+function notifyFavoritesChange() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(FAVORITES_CHANGE_EVENT));
   }
+}
 
-  if (raw === cachedRaw) return cachedIds;
-  cachedRaw = raw;
+function setFavoriteIds(ids: string[]) {
+  currentIds = ids;
+  notifyFavoritesChange();
+}
 
-  if (!raw) {
-    cachedIds = EMPTY_IDS;
-    return EMPTY_IDS;
-  }
-
+function consumeLegacyFavoriteIds(): string[] {
+  if (typeof window === "undefined") return [];
   try {
+    const raw = window.localStorage.getItem(LEGACY_FAVORITES_KEY);
+    if (!raw) return [];
+    window.localStorage.removeItem(LEGACY_FAVORITES_KEY);
     const parsed: unknown = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.every((item) => typeof item === "string")) {
-      cachedIds = parsed;
-      return cachedIds;
+      return parsed;
     }
-  } catch {}
+    return [];
+  } catch {
+    return [];
+  }
+}
 
-  cachedIds = EMPTY_IDS;
-  return EMPTY_IDS;
+export async function refreshFavorites(): Promise<string[]> {
+  const token = getAuthToken();
+  if (!token) {
+    loadedToken = null;
+    if (currentIds.length > 0) {
+      setFavoriteIds(EMPTY_IDS);
+    }
+    return EMPTY_IDS;
+  }
+
+  if (pendingFetch) return pendingFetch;
+
+  pendingFetch = (async () => {
+    try {
+      const legacyIds = consumeLegacyFavoriteIds();
+      const data =
+        legacyIds.length > 0
+          ? await requestSavedFrames("/api/favorites", "/sync", {
+              method: "POST",
+              body: JSON.stringify({ frameIds: legacyIds }),
+            })
+          : await requestSavedFrames("/api/favorites");
+
+      loadedToken = token;
+      const ids = data.items.map((item) => item.id);
+      setFavoriteIds(ids);
+      return ids;
+    } catch {
+      return currentIds;
+    } finally {
+      pendingFetch = null;
+    }
+  })();
+
+  return pendingFetch;
+}
+
+function ensureAuthListener() {
+  if (typeof window === "undefined" || authSubscribed) return;
+  authSubscribed = true;
+  subscribeToAuthChanges(() => {
+    const token = getAuthToken();
+    if (!token) {
+      loadedToken = null;
+      pendingFetch = null;
+      if (currentIds.length > 0) {
+        setFavoriteIds(EMPTY_IDS);
+      }
+    } else if (token !== loadedToken) {
+      void refreshFavorites();
+    }
+  });
 }
 
 export function getFavoriteFrameIds(): string[] {
-  return readFavoriteIds();
+  return currentIds;
 }
 
 export function getEmptyFavoriteFrameIds(): string[] {
@@ -48,38 +102,33 @@ export function getEmptyFavoriteFrameIds(): string[] {
 export function subscribeToFavorites(onChange: () => void) {
   if (typeof window === "undefined") return () => {};
 
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key === FAVORITES_KEY) {
-      cachedRaw = undefined;
-      onChange();
-    }
-  };
+  ensureAuthListener();
+  const token = getAuthToken();
+  if (token && loadedToken !== token && !pendingFetch) {
+    void refreshFavorites();
+  }
 
   window.addEventListener(FAVORITES_CHANGE_EVENT, onChange);
-  window.addEventListener("storage", handleStorage);
-
   return () => {
     window.removeEventListener(FAVORITES_CHANGE_EVENT, onChange);
-    window.removeEventListener("storage", handleStorage);
   };
 }
 
-export function toggleFavoriteFrame(frameId: string): boolean {
-  if (typeof window === "undefined") return false;
+export async function toggleFavoriteFrame(frameId: string): Promise<boolean> {
+  const isCurrentlyFavorite = currentIds.includes(frameId);
+  const data = isCurrentlyFavorite
+    ? await requestSavedFrames(
+        "/api/favorites",
+        `/${encodeURIComponent(frameId)}`,
+        { method: "DELETE" }
+      )
+    : await requestSavedFrames("/api/favorites", "", {
+        method: "POST",
+        body: JSON.stringify({ frameId }),
+      });
 
-  const current = readFavoriteIds();
-  const exists = current.includes(frameId);
-  const next = exists
-    ? current.filter((id) => id !== frameId)
-    : [...current, frameId];
-
-  try {
-    const serialized = JSON.stringify(next);
-    window.localStorage.setItem(FAVORITES_KEY, serialized);
-    cachedRaw = serialized;
-    cachedIds = next;
-    window.dispatchEvent(new Event(FAVORITES_CHANGE_EVENT));
-  } catch {}
-
-  return !exists;
+  loadedToken = getAuthToken();
+  const nextIds = data.items.map((item) => item.id);
+  setFavoriteIds(nextIds);
+  return nextIds.includes(frameId);
 }

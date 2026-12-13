@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import RatingStars from "@/components/custom-ui/RatingStars";
 import type { Frame } from "@/features/catalog/data/frames";
 import { addToCart } from "@/features/cart/services/cartService";
+import { createOrder } from "@/features/orders/services/orderService";
 import type { ReviewSummary } from "@/features/reviews/services/reviewService";
+import { getAuthToken } from "@/services/userService";
 
 const rupiah = new Intl.NumberFormat("id-ID", {
   style: "currency",
@@ -27,28 +29,79 @@ export default function FramePurchasePanel({
 }: FramePurchasePanelProps) {
   const router = useRouter();
   const [notice, setNotice] = useState("");
+  const [isAdding, setIsAdding] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
 
   function showNotice(message: string) {
     setNotice(message);
     setTimeout(() => setNotice(""), 2500);
   }
 
-  function handleBuyNow() {
+  async function handleBuyFrameOnly() {
+    if (!getAuthToken()) {
+      toast.info("Silakan masuk terlebih dahulu", {
+        description: "Masuk untuk melanjutkan checkout frame.",
+      });
+      router.push("/login");
+      return;
+    }
+
+    setIsCheckingOut(true);
+    try {
+      const created = await createOrder({
+        type: "FRAME_ONLY",
+        frameId: frame.id,
+      });
+      toast.success("Pesanan frame dibuat", {
+        description: `Kode pesanan ${created.code}. Silakan lanjutkan pembayaran.`,
+      });
+      router.push(`/pesanan/${encodeURIComponent(created.code)}`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Gagal membuat pesanan frame."
+      );
+    } finally {
+      setIsCheckingOut(false);
+    }
+  }
+
+  function handleBuyWithLens() {
     router.push(`/lensa/paket?frame=${encodeURIComponent(frame.id)}`);
   }
 
-  function handleAddToCart() {
-    const { added } = addToCart(frame);
-    if (added) {
-      toast.success("Ditambahkan ke keranjang", {
-        description: `${frame.name} tersimpan di keranjang.`,
+  async function handleAddToCart() {
+    if (!getAuthToken()) {
+      toast.info("Silakan masuk terlebih dahulu", {
+        description: "Masuk untuk menambahkan frame ke keranjang.",
       });
-      showNotice("Frame ditambahkan ke keranjang.");
-    } else {
-      toast.info("Sudah ada di keranjang", {
-        description: `${frame.name} sudah tersimpan di keranjang Anda.`,
-      });
-      showNotice("Frame sudah ada di keranjang.");
+      router.push("/login");
+      return;
+    }
+
+    setIsAdding(true);
+    try {
+      const { added } = await addToCart(frame);
+      if (added) {
+        toast.success("Ditambahkan ke keranjang", {
+          description: `${frame.name} tersimpan di keranjang.`,
+        });
+        showNotice("Frame ditambahkan ke keranjang.");
+      } else {
+        toast.info("Sudah ada di keranjang", {
+          description: `${frame.name} sudah tersimpan di keranjang Anda.`,
+        });
+        showNotice("Frame sudah ada di keranjang.");
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Gagal menambahkan frame ke keranjang."
+      );
+    } finally {
+      setIsAdding(false);
     }
   }
 
@@ -133,21 +186,34 @@ export default function FramePurchasePanel({
       <div className="space-y-3 pt-2">
         <button
           type="button"
-          disabled={!inStock}
-          onClick={handleBuyNow}
+          disabled={!inStock || isCheckingOut}
+          onClick={() => void handleBuyFrameOnly()}
           className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#0F4C4A] px-6 py-3 text-sm font-medium text-white shadow-sm transition-all hover:bg-[#0a3433] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ShoppingBag size={18} />
-          {inStock ? "Beli Sekarang" : "Stok Habis"}
+          {!inStock
+            ? "Stok Habis"
+            : isCheckingOut
+              ? "Membuat Pesanan..."
+              : "Checkout Frame Saja"}
         </button>
         <button
           type="button"
-          disabled={!inStock}
-          onClick={handleAddToCart}
+          disabled={!inStock || isCheckingOut}
+          onClick={handleBuyWithLens}
+          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#0F4C4A]/30 bg-teal-50/70 px-6 py-2.5 text-sm font-medium text-[#0F4C4A] transition-all hover:bg-teal-100/70 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Sparkles size={16} />
+          Pilih Lensa &amp; Resep
+        </button>
+        <button
+          type="button"
+          disabled={!inStock || isAdding || isCheckingOut}
+          onClick={() => void handleAddToCart()}
           className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-[#0F4C4A] bg-white px-6 py-3 text-sm font-medium text-[#0F4C4A] transition-all hover:bg-gray-50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ShoppingCart size={18} />
-          Masukkan ke Keranjang
+          {isAdding ? "Menyimpan..." : "Masukkan ke Keranjang"}
         </button>
         <p
           role="status"

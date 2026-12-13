@@ -256,18 +256,18 @@ export function mapPrescription(
 
     return {
         od: {
-            sph: toText(prescription.od.sph),
-            cyl: toText(prescription.od.cyl),
-            axis: toText(prescription.od.axis),
-            add: toText(prescription.od.add),
+            sph: toText(prescription?.od.sph),
+            cyl: toText(prescription?.od.cyl),
+            axis: toText(prescription?.od.axis),
+            add: toText(prescription?.od.add),
             pd: toText(pd.right),
         },
 
         os: {
-            sph: toText(prescription.os.sph),
-            cyl: toText(prescription.os.cyl),
-            axis: toText(prescription.os.axis),
-            add: toText(prescription.os.add),
+            sph: toText(prescription?.os.sph),
+            cyl: toText(prescription?.os.cyl),
+            axis: toText(prescription?.os.axis),
+            add: toText(prescription?.os.add),
             pd: toText(pd.left),
         },
 
@@ -348,9 +348,9 @@ export function mapBackendOrder(
             lensDiameter: order.frameSize.lensDiameter,
         },
 
-        lensId: order.lens.id,
+        lensId: order.lens?.id ?? "",
 
-        lens: order.lens.name,
+        lens: order.lens?.name ?? "",
 
         total: order.price.total,
 

@@ -144,7 +144,7 @@ export default function OrderHistoryContent() {
         return false;
       }
       if (!q) return true;
-      const haystack = `${order.code} ${order.lens.name} ${order.frame?.name ?? ""}`.toLowerCase();
+      const haystack = `${order.code} ${order.lens?.name ?? ""} ${order.frame?.name ?? ""}`.toLowerCase();
       return haystack.includes(q);
     });
   }, [orders, statusFilter, search]);
@@ -477,7 +477,9 @@ export default function OrderHistoryContent() {
                       <span className="rounded-md bg-page px-2 py-0.5 text-[11px] font-semibold text-ink">
                         {order.type === "FRAME_LENS"
                           ? "Frame + Lensa"
-                          : "Lensa Saja"}
+                          : order.type === "FRAME_ONLY"
+                            ? "Frame Saja"
+                            : "Lensa Saja"}
                       </span>
                     </div>
 
@@ -512,12 +514,16 @@ export default function OrderHistoryContent() {
 
                       <div className="min-w-0 space-y-1">
                         <h2 className="truncate font-serif text-lg font-bold text-ink">
-                          {order.frame
+                          {order.frame && order.lens
                             ? `${order.frame.name} + ${order.lens.name}`
-                            : order.lens.name}
+                            : order.frame
+                              ? order.frame.name
+                              : (order.lens?.name ?? "Pesanan Optik")}
                         </h2>
                         <p className="text-xs text-muted-foreground">
-                          Resep {order.prescriptionSource === "OCR" ? "OCR" : "Manual"} • PD {order.pd.total} mm
+                          {order.type === "FRAME_ONLY"
+                            ? "Frame saja (tanpa lensa)"
+                            : `Resep ${order.prescriptionSource === "OCR" ? "OCR" : "Manual"} • PD ${order.pd.total ?? "—"} mm`}
                           {order.frameSize.lensDiameter
                             ? ` • Blank ${order.frameSize.lensDiameter} mm`
                             : ""}
