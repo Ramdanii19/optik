@@ -30,6 +30,7 @@ import {
   type OrderStatus,
 } from "@/features/orders/services/orderService";
 import { getCurrentUser, logoutUser } from "@/services/userService";
+import QrisQrCode from "./QrisQrCode";
 
 const cardClass =
   "rounded-2xl border border-border-light bg-white p-6 shadow-sm";
@@ -164,7 +165,7 @@ export default function OrderDetailContent() {
       const updated = await payOrder(order.code);
       setOrder(updated);
       setPaymentInfo(null);
-      toast.success("Pembayaran simulasi berhasil", {
+      toast.success("Pembayaran berhasil", {
         description: `Status pesanan sekarang: ${ORDER_STATUS_META[updated.status].label}.`,
       });
     } catch (error) {
@@ -207,7 +208,7 @@ export default function OrderDetailContent() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-page px-4 pb-16 pt-28 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-[1240px] space-y-6">
+        <div className="w-full space-y-6">
           <div className="h-36 animate-pulse rounded-2xl border border-border-light bg-white" />
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="h-96 animate-pulse rounded-2xl border border-border-light bg-white lg:col-span-8" />
@@ -261,14 +262,22 @@ export default function OrderDetailContent() {
     order.status === "PRESCRIPTION_REVIEW";
   const currentStepIndex = getStepIndex(order.status);
 
-  const prescriptionRows = [
-    { eye: "OD (Kanan)", data: order.prescription.od },
-    { eye: "OS (Kiri)", data: order.prescription.os },
-  ];
+  const prescriptionRows = order.prescription
+    ? [
+        { eye: "OD (Kanan)", data: order.prescription.od },
+        { eye: "OS (Kiri)", data: order.prescription.os },
+      ]
+    : [];
+  const orderTypeLabel =
+    order.type === "FRAME_LENS"
+      ? "Frame + Lensa"
+      : order.type === "FRAME_ONLY"
+        ? "Frame Saja"
+        : "Lensa Saja";
 
   return (
     <div className="min-h-screen bg-page pb-16 pt-24 text-ink">
-      <div className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6 lg:px-8">
+      <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
           <nav className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Link className="hover:text-main" href="/">
@@ -306,7 +315,7 @@ export default function OrderDetailContent() {
                 </span>
 
                 <span className="rounded-full bg-page px-3 py-1 text-xs font-medium text-muted-foreground">
-                  {order.type === "FRAME_LENS" ? "Frame + Lensa" : "Lensa Saja"}
+                  {orderTypeLabel}
                 </span>
               </div>
 
@@ -373,39 +382,42 @@ export default function OrderDetailContent() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-5">
-                  <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-surface-tint">
-                    <Glasses
-                      aria-hidden="true"
-                      className="text-main"
-                      size={48}
-                      strokeWidth={1.3}
-                    />
-                  </div>
+                {order.lens && (
+                  <div className="flex flex-wrap items-center gap-5">
+                    <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-surface-tint">
+                      <Glasses
+                        aria-hidden="true"
+                        className="text-main"
+                        size={48}
+                        strokeWidth={1.3}
+                      />
+                    </div>
 
-                  <div className="min-w-0 flex-1">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      {order.type === "FRAME_LENS"
-                        ? "Lensa Terpasang"
-                        : "Lensa Saja"}
-                    </span>
-                    <h3 className="mt-1 font-serif text-xl font-bold text-main">
-                      {order.lens.name}
-                    </h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      1 pasang lensa sesuai resep
-                    </p>
-                  </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        {order.type === "FRAME_LENS"
+                          ? "Lensa Terpasang"
+                          : "Lensa Saja"}
+                      </span>
+                      <h3 className="mt-1 font-serif text-xl font-bold text-main">
+                        {order.lens.name}
+                      </h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        1 pasang lensa sesuai resep
+                      </p>
+                    </div>
 
-                  <strong className="text-base text-main">
-                    {order.price.lens === 0
-                      ? "Termasuk"
-                      : rupiah.format(order.price.lens)}
-                  </strong>
-                </div>
+                    <strong className="text-base text-main">
+                      {order.price.lens === 0
+                        ? "Termasuk"
+                        : rupiah.format(order.price.lens)}
+                    </strong>
+                  </div>
+                )}
               </div>
             </section>
 
+            {order.prescription && (
             <section className={cardClass}>
               <div className="mb-5 flex items-center justify-between gap-3 border-b border-border-light pb-4">
                 <div className="flex items-center gap-3">
@@ -463,7 +475,9 @@ export default function OrderDetailContent() {
                   Pupillary Distance (PD)
                 </span>
                 <div className="text-right">
-                  <strong className="text-main">{order.pd.total} mm</strong>
+                  <strong className="text-main">
+                    {order.pd.total !== null ? `${order.pd.total} mm` : "—"}
+                  </strong>
                   {(order.pd.right !== null || order.pd.left !== null) && (
                     <p className="text-xs text-muted-foreground">
                       Kanan: {order.pd.right ?? "—"} mm • Kiri:{" "}
@@ -491,6 +505,7 @@ export default function OrderDetailContent() {
                 </div>
               )}
             </section>
+            )}
 
             <section className={cardClass}>
               <div className="mb-5 flex items-center gap-3 border-b border-border-light pb-4">
@@ -529,7 +544,9 @@ export default function OrderDetailContent() {
                     "Jenis Pesanan",
                     order.type === "FRAME_LENS"
                       ? "Frame + Lensa"
-                      : "Uncut Lens",
+                      : order.type === "FRAME_ONLY"
+                        ? "Frame Saja"
+                        : "Uncut Lens",
                   ],
                 ].map(([label, value]) => (
                   <div className="rounded-xl bg-page p-4" key={label}>
@@ -568,10 +585,12 @@ export default function OrderDetailContent() {
                     <strong>{rupiah.format(order.price.frame)}</strong>
                   </div>
                 )}
-                <div className="flex justify-between gap-3">
-                  <span>Harga Lensa</span>
-                  <strong>{rupiah.format(order.price.lens)}</strong>
-                </div>
+                {order.lens && (
+                  <div className="flex justify-between gap-3">
+                    <span>Harga Lensa</span>
+                    <strong>{rupiah.format(order.price.lens)}</strong>
+                  </div>
+                )}
                 <div className="flex justify-between gap-3">
                   <span>Ongkos Kirim</span>
                   <strong>{rupiah.format(order.price.shipping)}</strong>
@@ -590,7 +609,7 @@ export default function OrderDetailContent() {
                     ? `Lunas pada ${formatDateTime(order.paidAt)}`
                     : order.status === "CANCELLED"
                       ? "Pesanan dibatalkan"
-                      : "Menunggu pembayaran QRIS simulasi"}
+                      : "Menunggu pembayaran QRIS"}
                 </p>
               </div>
 
@@ -598,12 +617,13 @@ export default function OrderDetailContent() {
                 <div className="mt-5 space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 print:hidden">
                   <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
                     <QrCode aria-hidden="true" className="size-4" />
-                    Pembayaran QRIS (Simulasi)
+                    Pembayaran QRIS
                   </div>
                   {paymentInfo && (
-                    <p className="break-all rounded-lg bg-white px-2.5 py-2 font-mono text-[11px] text-ink">
-                      {paymentInfo.qrString}
-                    </p>
+                    <QrisQrCode
+                      amount={paymentInfo.amount}
+                      qrString={paymentInfo.qrString}
+                    />
                   )}
                   <button
                     className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-main px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
@@ -619,7 +639,7 @@ export default function OrderDetailContent() {
                     )}
                     {isPaying
                       ? "Memproses Pembayaran..."
-                      : "Sudah Bayar (Simulasi QRIS)"}
+                      : "Sudah Bayar"}
                   </button>
                 </div>
               )}
@@ -685,7 +705,8 @@ export default function OrderDetailContent() {
                     const isSkippedReview =
                       stepStatus === "PRESCRIPTION_REVIEW" &&
                       currentStepIndex > 1 &&
-                      order.prescriptionSource === "MANUAL";
+                      (order.type === "FRAME_ONLY" ||
+                        order.prescriptionSource === "MANUAL");
 
                     return (
                       <div className="flex items-start gap-3" key={stepStatus}>

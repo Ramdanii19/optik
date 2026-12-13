@@ -9,3 +9,5 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return <LoginForm />;
 }
+
+export const instant = false;

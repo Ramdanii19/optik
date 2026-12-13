@@ -24,7 +24,7 @@ export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusMeta> = {
   PENDING_PAYMENT: {
     value: "PENDING_PAYMENT",
     label: "Menunggu Pembayaran",
-    description: "Selesaikan pembayaran QRIS simulasi agar pesanan segera diproses.",
+    description: "Selesaikan pembayaran QRIS agar pesanan segera diproses.",
     badgeClass: "border-amber-200 bg-amber-50 text-amber-800",
     dotClass: "bg-amber-500",
   },
@@ -72,28 +72,34 @@ export interface PrescriptionPayload {
   add: number | null;
 }
 
-export interface CreateOrderPayload {
-  type: "LENS_ONLY" | "FRAME_LENS";
-  frameId?: string;
-  lensId: string;
-  prescription: {
-    od: PrescriptionPayload;
-    os: PrescriptionPayload;
-  };
-  prescriptionSource: "MANUAL" | "OCR";
-  prescriptionWarnings: string[];
-  pd: {
-    right: number | null;
-    left: number | null;
-    total: number | null;
-  };
-  frameWidth?: number | null;
-  bridgeWidth?: number | null;
-  frameHeight?: number | null;
-  frameType?: "full_rim" | "semi_rimless" | "rimless" | null;
-  notes?: string;
-  consent: true;
-}
+export type CreateOrderPayload =
+  | {
+      type: "LENS_ONLY" | "FRAME_LENS";
+      frameId?: string;
+      lensId: string;
+      prescription: {
+        od: PrescriptionPayload;
+        os: PrescriptionPayload;
+      };
+      prescriptionSource: "MANUAL" | "OCR";
+      prescriptionWarnings: string[];
+      pd: {
+        right: number | null;
+        left: number | null;
+        total: number | null;
+      };
+      frameWidth?: number | null;
+      bridgeWidth?: number | null;
+      frameHeight?: number | null;
+      frameType?: "full_rim" | "semi_rimless" | "rimless" | null;
+      notes?: string;
+      consent: true;
+    }
+  | {
+      type: "FRAME_ONLY";
+      frameId: string;
+      notes?: string;
+    };
 
 export interface CreatedOrder {
   id: string;
@@ -108,7 +114,7 @@ export interface CreatedOrder {
 }
 
 export interface OrderRecord extends CreatedOrder {
-  type: "LENS_ONLY" | "FRAME_LENS";
+  type: "LENS_ONLY" | "FRAME_LENS" | "FRAME_ONLY";
   createdAt: string;
   frame: {
     id: string;
@@ -119,17 +125,17 @@ export interface OrderRecord extends CreatedOrder {
   lens: {
     id: string;
     name: string;
-  };
+  } | null;
   prescription: {
     od: PrescriptionPayload;
     os: PrescriptionPayload;
-  };
+  } | null;
   prescriptionSource: "MANUAL" | "OCR";
   prescriptionWarnings: string[];
   pd: {
     right: number | null;
     left: number | null;
-    total: number;
+    total: number | null;
   };
   frameSize: {
     width: number | null;
@@ -228,7 +234,7 @@ function parseEye(value: unknown): PrescriptionPayload {
   };
 }
 
-function parseOrder(value: unknown): OrderRecord {
+export function parseOrder(value: unknown): OrderRecord {
   const body = asRecord(value);
   const price = asRecord(body?.price);
   const lens = asRecord(body?.lens);
@@ -240,20 +246,18 @@ function parseOrder(value: unknown): OrderRecord {
     !body ||
     typeof body.id !== "string" ||
     typeof body.code !== "string" ||
-    (body.type !== "LENS_ONLY" && body.type !== "FRAME_LENS") ||
+    (body.type !== "LENS_ONLY" &&
+      body.type !== "FRAME_LENS" &&
+      body.type !== "FRAME_ONLY") ||
     !isOrderStatus(body.status) ||
     typeof body.createdAt !== "string" ||
-    !lens ||
-    typeof lens.id !== "string" ||
-    typeof lens.name !== "string" ||
-    !prescription ||
     (body.prescriptionSource !== "MANUAL" && body.prescriptionSource !== "OCR") ||
     !Array.isArray(body.prescriptionWarnings) ||
     !body.prescriptionWarnings.every((item) => typeof item === "string") ||
     !pd ||
     !isNullableNumber(pd.right) ||
     !isNullableNumber(pd.left) ||
-    typeof pd.total !== "number" ||
+    !isNullableNumber(pd.total) ||
     !frameSize ||
     !isNullableNumber(frameSize.width) ||
     !isNullableNumber(frameSize.bridge) ||
@@ -267,6 +271,33 @@ function parseOrder(value: unknown): OrderRecord {
     typeof price.total !== "number" ||
     (body.paidAt !== null && typeof body.paidAt !== "string")
   ) {
+    throw new Error("Format pesanan dari server tidak sesuai.");
+  }
+
+  let parsedLens: OrderRecord["lens"] = null;
+  if (body.lens !== null) {
+    if (
+      !lens ||
+      typeof lens.id !== "string" ||
+      typeof lens.name !== "string"
+    ) {
+      throw new Error("Format lensa pesanan dari server tidak sesuai.");
+    }
+    parsedLens = { id: lens.id, name: lens.name };
+  } else if (body.type !== "FRAME_ONLY") {
+    throw new Error("Format pesanan dari server tidak sesuai.");
+  }
+
+  let parsedPrescription: OrderRecord["prescription"] = null;
+  if (body.prescription !== null) {
+    if (!prescription) {
+      throw new Error("Format resep pesanan dari server tidak sesuai.");
+    }
+    parsedPrescription = {
+      od: parseEye(prescription.od),
+      os: parseEye(prescription.os),
+    };
+  } else if (body.type !== "FRAME_ONLY") {
     throw new Error("Format pesanan dari server tidak sesuai.");
   }
 
@@ -299,11 +330,8 @@ function parseOrder(value: unknown): OrderRecord {
     status: body.status,
     createdAt: body.createdAt,
     frame,
-    lens: { id: lens.id, name: lens.name },
-    prescription: {
-      od: parseEye(prescription.od),
-      os: parseEye(prescription.os),
-    },
+    lens: parsedLens,
+    prescription: parsedPrescription,
     prescriptionSource: body.prescriptionSource,
     prescriptionWarnings: body.prescriptionWarnings,
     pd: {
@@ -380,7 +408,7 @@ export function toOptionalNumber(value: string): number | null {
 
 export function toFrameType(
   value: string
-): CreateOrderPayload["frameType"] {
+): OrderRecord["frameSize"]["type"] {
   switch (value) {
     case "Full Rim":
       return "full_rim";
@@ -395,7 +423,7 @@ export function toFrameType(
 
 export function toPrescriptionPayload(
   prescription: PrescriptionValues
-): CreateOrderPayload["prescription"] {
+): { od: PrescriptionPayload; os: PrescriptionPayload } {
   return {
     od: {
       sph: toPower(prescription.od.sph),

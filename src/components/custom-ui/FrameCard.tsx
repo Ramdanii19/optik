@@ -1,14 +1,17 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Heart, ShoppingBag } from "lucide-react";
+import { toast } from "sonner";
 import {
   getEmptyFavoriteFrameIds,
   getFavoriteFrameIds,
   subscribeToFavorites,
   toggleFavoriteFrame,
 } from "@/features/catalog/services/favoriteService";
+import { getAuthToken } from "@/services/userService";
 
 export interface FrameCardProduct {
   id: string;
@@ -31,6 +34,8 @@ export default function FrameCard({
 }: {
   frame: FrameCardProduct;
 }) {
+  const router = useRouter();
+  const [isToggling, setIsToggling] = useState(false);
   const favoriteIds = useSyncExternalStore(
     subscribeToFavorites,
     getFavoriteFrameIds,
@@ -38,6 +43,29 @@ export default function FrameCard({
   );
   const favorite = favoriteIds.includes(frame.id);
   const href = `/katalog/${frame.id}`;
+
+  async function handleToggleFavorite() {
+    if (!getAuthToken()) {
+      toast.info("Silakan masuk terlebih dahulu", {
+        description: "Masuk untuk menyimpan frame favorit.",
+      });
+      router.push("/login");
+      return;
+    }
+
+    setIsToggling(true);
+    try {
+      await toggleFavoriteFrame(frame.id);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Gagal memperbarui favorit."
+      );
+    } finally {
+      setIsToggling(false);
+    }
+  }
 
   return (
     <article className="group relative isolate flex cursor-pointer flex-col justify-between rounded-2xl border border-[#e2e8e7] bg-white p-4 transition-all duration-300 hover:border-[#0F4C4A]/30 hover:shadow-lg">
@@ -89,8 +117,9 @@ export default function FrameCard({
             }
             aria-pressed={favorite}
             title={favorite ? "Hapus favorit" : "Tambah favorit"}
-            onClick={() => toggleFavoriteFrame(frame.id)}
-            className={`relative z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border bg-white shadow-sm transition-all ${
+            disabled={isToggling}
+            onClick={() => void handleToggleFavorite()}
+            className={`relative z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border bg-white shadow-sm transition-all disabled:opacity-60 ${
               favorite
                 ? "border-red-400 text-red-500"
                 : "border-[#d8e2e0] text-[#111817] hover:border-red-400 hover:text-red-500"

@@ -31,6 +31,7 @@ import {
   type OrderStatus,
 } from "@/features/orders/services/orderService";
 import { getCurrentUser, logoutUser, subscribeToAuthChanges } from "@/services/userService";
+import QrisQrCode from "./QrisQrCode";
 
 type StatusFilter = "ALL" | OrderStatus;
 
@@ -144,7 +145,7 @@ export default function OrderHistoryContent() {
         return false;
       }
       if (!q) return true;
-      const haystack = `${order.code} ${order.lens.name} ${order.frame?.name ?? ""}`.toLowerCase();
+      const haystack = `${order.code} ${order.lens?.name ?? ""} ${order.frame?.name ?? ""}`.toLowerCase();
       return haystack.includes(q);
     });
   }, [orders, statusFilter, search]);
@@ -191,7 +192,7 @@ export default function OrderHistoryContent() {
       setOrders((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item))
       );
-      toast.success("Pembayaran simulasi berhasil", {
+      toast.success("Pembayaran berhasil", {
         description: `Status pesanan ${updated.code}: ${ORDER_STATUS_META[updated.status].label}.`,
       });
       setPaymentTarget(null);
@@ -238,7 +239,7 @@ export default function OrderHistoryContent() {
       aria-labelledby="order-history-heading"
       className="min-h-[75vh] bg-page px-5 pb-16 pt-28 sm:px-8 sm:pb-20 sm:pt-32 lg:px-10"
     >
-      <div className="mx-auto max-w-6xl">
+      <div className="w-full">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-main transition-colors hover:text-accent-amber"
           href="/"
@@ -260,7 +261,7 @@ export default function OrderHistoryContent() {
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
               Pantau status pesanan kacamata dan lensa Anda, selesaikan pembayaran
-              QRIS simulasi, atau lihat detail resep tiap pesanan.
+              QRIS, atau lihat detail tiap pesanan.
             </p>
           </div>
 
@@ -477,7 +478,9 @@ export default function OrderHistoryContent() {
                       <span className="rounded-md bg-page px-2 py-0.5 text-[11px] font-semibold text-ink">
                         {order.type === "FRAME_LENS"
                           ? "Frame + Lensa"
-                          : "Lensa Saja"}
+                          : order.type === "FRAME_ONLY"
+                            ? "Frame Saja"
+                            : "Lensa Saja"}
                       </span>
                     </div>
 
@@ -512,12 +515,16 @@ export default function OrderHistoryContent() {
 
                       <div className="min-w-0 space-y-1">
                         <h2 className="truncate font-serif text-lg font-bold text-ink">
-                          {order.frame
+                          {order.frame && order.lens
                             ? `${order.frame.name} + ${order.lens.name}`
-                            : order.lens.name}
+                            : order.frame
+                              ? order.frame.name
+                              : (order.lens?.name ?? "Pesanan Optik")}
                         </h2>
                         <p className="text-xs text-muted-foreground">
-                          Resep {order.prescriptionSource === "OCR" ? "OCR" : "Manual"} • PD {order.pd.total} mm
+                          {order.type === "FRAME_ONLY"
+                            ? "Frame saja (tanpa lensa)"
+                            : `Resep ${order.prescriptionSource === "OCR" ? "OCR" : "Manual"} • PD ${order.pd.total ?? "—"} mm`}
                           {order.frameSize.lensDiameter
                             ? ` • Blank ${order.frameSize.lensDiameter} mm`
                             : ""}
@@ -589,7 +596,7 @@ export default function OrderHistoryContent() {
                         type="button"
                       >
                         <CreditCard aria-hidden="true" className="size-3.5" />
-                        Bayar QRIS (Simulasi)
+                        Bayar QRIS
                       </button>
                     )}
 
@@ -619,7 +626,7 @@ export default function OrderHistoryContent() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-accent-amber">
-                  Simulasi Pembayaran QRIS
+                  Pembayaran QRIS
                 </p>
                 <h2
                   className="mt-1 font-serif text-xl font-bold text-ink"
@@ -652,29 +659,15 @@ export default function OrderHistoryContent() {
               </div>
             ) : paymentInfo ? (
               <div className="mt-4 space-y-4">
-                <div className="rounded-2xl border border-border-light bg-page p-4 text-center">
-                  <div className="mx-auto flex size-24 items-center justify-center rounded-2xl border border-border-light bg-white text-main">
-                    <QrCode aria-hidden="true" className="size-14" />
-                  </div>
-                  <p className="mt-3 text-xs font-semibold text-muted-foreground">
-                    Kode QRIS Simulasi
-                  </p>
-                  <p className="mt-1 break-all rounded-lg bg-white px-2.5 py-1.5 font-mono text-[11px] text-ink">
-                    {paymentInfo.qrString}
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between rounded-xl bg-surface-tint px-4 py-3 text-sm">
-                  <span className="font-medium text-ink">Total Tagihan</span>
-                  <strong className="text-base text-main">
-                    {rupiah.format(paymentInfo.amount)}
-                  </strong>
-                </div>
+                <QrisQrCode
+                  amount={paymentInfo.amount}
+                  qrString={paymentInfo.qrString}
+                />
 
                 <p className="text-xs leading-5 text-muted-foreground">
-                  Ini adalah pembayaran simulasi (tanpa uang berpindah). Klik{" "}
-                  <strong>Sudah Bayar</strong> untuk menandai pesanan lunas dan
-                  mengurangi stok frame.
+                  Pindai kode QRIS di atas melalui aplikasi e-wallet atau mobile
+                  banking Anda, lalu klik <strong>Sudah Bayar</strong> setelah
+                  transaksi selesai.
                 </p>
 
                 <div className="flex justify-end gap-2 pt-2">

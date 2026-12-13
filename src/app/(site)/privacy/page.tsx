@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return (
     <section className="min-h-[70vh] bg-page px-5 pb-16 pt-28 sm:px-8 sm:pb-20 sm:pt-32 lg:px-10">
-      <div className="mx-auto max-w-3xl rounded-3xl border border-border-light bg-white p-6 shadow-sm sm:p-10">
+      <div className="w-full rounded-3xl border border-border-light bg-white p-6 shadow-sm sm:p-10">
         <Link
           className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-main hover:text-accent-amber"
           href="/register"

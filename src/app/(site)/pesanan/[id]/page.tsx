@@ -5,7 +5,7 @@ import OrderDetailContent from "@/features/orders/components/OrderDetailContent"
 export const metadata: Metadata = {
   title: "Detail Pesanan | Optik ABC",
   description:
-    "Detail pesanan kacamata dan lensa, status pemrosesan, serta pembayaran QRIS simulasi.",
+    "Detail pesanan kacamata dan lensa, status pemrosesan, serta pembayaran QRIS.",
 };
 
 export default function OrderDetailByIdPage() {

@@ -72,7 +72,7 @@ export default function FaceMatchPageContent() {
           aria-labelledby="face-match-title"
           className="fixed inset-x-0 bottom-0 top-16 z-40 overflow-y-auto bg-hero-teal px-4 text-white sm:px-8 lg:px-10"
         >
-          <div className="mx-auto flex min-h-[calc(100svh-4rem)] max-w-7xl flex-col justify-center">
+          <div className="flex min-h-[calc(100svh-4rem)] w-full flex-col justify-center">
             <header className="mb-3 text-center sm:mb-4">
               <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-accent-gold">
                 Optik ABC · AI Face Match
