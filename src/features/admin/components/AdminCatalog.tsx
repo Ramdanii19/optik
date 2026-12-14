@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 import type { Frame } from "@/features/catalog/data/frames";
+import { getAuthToken } from "@/services/userService";
 import { fetchFrames } from "@/features/catalog/services/frameService";
 
 import {
@@ -184,6 +185,8 @@ export default function AdminCatalog() {
                 key={editingFrame?.id ?? "new"}
                 frame={editingFrame}
                 onClose={closeForm}
+                getToken={getAuthToken}
+                onSaved={() => { closeForm(); refreshFrames(); }}
             />
         );
     }
@@ -299,7 +302,7 @@ export default function AdminCatalog() {
                 />
             </div>
 
-            {/* TODO: Integrasikan API tambah, edit, dan hapus frame. */}
+            {/* TODO: Integrasikan API hapus frame, upload foto, dan generate asset. */}
             <div className="mb-5 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-800">
                 <Icon name="info" />
                 <div>
@@ -307,8 +310,7 @@ export default function AdminCatalog() {
                         Pengelolaan Katalog
                     </p>
                     <p className="mt-1 text-sm">
-                        Fitur tambah, edit, dan hapus produk masih
-                        dalam pengembangan.
+                        Fitur hapus produk, upload file foto, dan generate asset belum terintegrasi.
                     </p>
                 </div>
             </div>

@@ -449,7 +449,34 @@ export default function TryOnCamera({
 
     return (
         <section className="overflow-hidden rounded-3xl border border-[#dce7e3] bg-white shadow-sm">
-            <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-[#eaf1ed] sm:aspect-video">
+            {(cameraError ||
+                trackingError ||
+                assetError) && (
+                    <div
+                        role="alert"
+                        className="flex items-start gap-2 bg-red-50 p-4 text-xs text-red-700"
+                    >
+                        <AlertCircle
+                            size={16}
+                            className="shrink-0"
+                        />
+
+                        <span>
+                            {cameraError ||
+                                trackingError ||
+                                assetError}
+                        </span>
+                    </div>
+                )}
+
+            {!assetUrl && (
+                <div className="bg-amber-50 p-3 text-center text-xs text-amber-800">
+                    Asset Virtual Try-On untuk frame ini belum tersedia.
+                    Kamera tetap dapat digunakan, tetapi kacamata belum dapat ditampilkan.
+                </div>
+            )}
+
+            <div className="relative flex min-h-[280px] h-[48vh] max-h-[520px] items-center justify-center overflow-hidden bg-[#eaf1ed] sm:h-[55vh]">
 
                 <video
                     ref={videoRef}
@@ -466,8 +493,8 @@ export default function TryOnCamera({
                 />
 
                 {!active && (
-                    <div className="relative z-10 flex max-w-sm flex-col items-center p-6 text-center">
-                        <div className="mb-5 flex size-20 items-center justify-center rounded-full border border-white bg-white/70 text-[#0F4C4A] shadow-sm">
+                    <div className="relative z-10 flex max-w-sm flex-col items-center p-4 text-center">
+                        <div className="mb-3 flex size-16 items-center justify-center rounded-full border border-white bg-white/70 text-[#0F4C4A] shadow-sm">
                             <ScanFace size={40} />
                         </div>
 
@@ -484,7 +511,7 @@ export default function TryOnCamera({
                             type="button"
                             onClick={() => void startCamera()}
                             disabled={starting}
-                            className="mt-6 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#0F4C4A] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#072f2e] disabled:opacity-50"
+                            className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#0F4C4A] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#072f2e] disabled:opacity-50"
                         >
                             {starting ? (
                                 <LoaderCircle
@@ -567,34 +594,6 @@ export default function TryOnCamera({
                     </button>
                 </div>
             </div>
-
-            {(cameraError ||
-                trackingError ||
-                assetError) && (
-                    <div
-                        role="alert"
-                        className="flex items-start gap-2 bg-red-50 p-4 text-xs text-red-700"
-                    >
-                        <AlertCircle
-                            size={16}
-                            className="shrink-0"
-                        />
-
-                        <span>
-                            {cameraError ||
-                                trackingError ||
-                                assetError}
-                        </span>
-                    </div>
-                )}
-
-            {!assetUrl && (
-                <div className="bg-amber-50 p-3 text-center text-xs text-amber-800">
-                    Asset virtual frame belum tersedia.
-                    Kamera tetap dapat digunakan untuk
-                    menguji deteksi wajah.
-                </div>
-            )}
 
             <div className="flex items-center justify-center gap-2 p-3 text-center text-xs text-slate-500">
                 <ShieldCheck

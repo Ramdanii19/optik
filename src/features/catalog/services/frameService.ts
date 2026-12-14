@@ -418,3 +418,132 @@ export async function fetchFrames(
 
   return frames;
 }
+
+// ========================================
+// TIPE DATA TAMBAH DAN EDIT FRAME
+// ========================================
+
+export interface CreateFramePayload {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  material: string;
+  faceShapes: string[];
+  size: string;
+  price: number;
+  image: string;
+  style: string;
+  stock: number;
+}
+
+export type UpdateFramePayload = Partial<
+  Omit<CreateFramePayload, "id">
+>;
+
+// ========================================
+// REQUEST API KATALOG ADMIN
+// ========================================
+
+async function requestFrameMutation(
+  path: string,
+  method: "POST" | "PATCH",
+  payload: CreateFramePayload | UpdateFramePayload,
+  token: string
+): Promise<void> {
+  const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL
+    ?.trim()
+    .replace(/\/+$/, "");
+
+  if (!apiBaseUrl) {
+    throw new Error(
+      "Konfigurasi NEXT_PUBLIC_API_URL belum diatur."
+    );
+  }
+
+  if (!token.trim()) {
+    throw new Error(
+      "Sesi login berakhir. Silakan login kembali."
+    );
+  }
+
+  let response: Response;
+
+  try {
+    response = await fetch(`${apiBaseUrl}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error(
+      "Tidak dapat terhubung ke server."
+    );
+  }
+
+  if (!response.ok) {
+    const result: unknown = await response
+      .json()
+      .catch(() => null);
+
+    const body = asRecord(result);
+    const apiError = asRecord(body?.error);
+
+    if (response.status === 401) {
+      throw new Error(
+        "Sesi login berakhir. Silakan login kembali."
+      );
+    }
+
+    if (response.status === 403) {
+      throw new Error(
+        "Anda tidak memiliki akses untuk mengelola katalog."
+      );
+    }
+
+    throw new Error(
+      typeof apiError?.message === "string"
+        ? apiError.message
+        : typeof body?.message === "string"
+          ? body.message
+          : `Gagal menyimpan frame (${response.status}).`
+    );
+  }
+}
+
+// ========================================
+// TAMBAH FRAME
+// ========================================
+
+export async function createFrame(
+  payload: CreateFramePayload,
+  token: string
+): Promise<void> {
+  await requestFrameMutation(
+    "/api/frames",
+    "POST",
+    payload,
+    token
+  );
+}
+
+// ========================================
+// EDIT FRAME
+// ========================================
+
+export async function updateFrame(
+  id: string,
+  payload: UpdateFramePayload,
+  token: string
+): Promise<void> {
+  await requestFrameMutation(
+    `/api/frames/${encodeURIComponent(id)}`,
+    "PATCH",
+    payload,
+    token
+  );
+}

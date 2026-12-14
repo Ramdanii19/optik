@@ -10,11 +10,9 @@ import Link from "next/link";
 import {
     ArrowLeft,
     ArrowRight,
-    ScanFace,
     SlidersHorizontal,
     Check,
     Search,
-    Sparkles,
     RotateCcw,
     LoaderCircle,
     CircleAlert,
@@ -192,14 +190,14 @@ export default function VirtualTryOn({
         );
     }
 
-const assetUrl = selected.tryOnAsset;
+    const assetUrl = selected.tryOnAsset;
 
     return (
-        <main className="min-h-screen bg-[#f7f8f5] px-4 pb-16 pt-24 sm:px-8 lg:px-12">
+        <main className="min-h-screen bg-[#f7f8f5] px-4 pb-10 pt-20 sm:px-8 lg:px-12">
 
             {/* NAVIGASI */}
 
-            <div className="mb-6 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between">
                 <Link
                     href={`/katalog/${encodeURIComponent(selected.id)}`}
                     className="inline-flex items-center gap-2 text-sm font-semibold text-[#0F4C4A] hover:underline"
@@ -208,33 +206,8 @@ const assetUrl = selected.tryOnAsset;
                     Kembali ke Detail
                 </Link>
 
-                <span className="hidden items-center gap-2 text-xs font-semibold tracking-wider text-[#186764] sm:flex">
-                    <ScanFace size={17} />
-                    VIRTUAL FITTING ROOM
-                </span>
+
             </div>
-
-            {/* HEADER */}
-
-            <header className="mb-9 text-center">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#d7e5df] bg-white px-4 py-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#186764]">
-                    <Sparkles size={14} />
-                    Virtual Fitting Room
-                </div>
-
-                <h1 className="mt-4 font-serif text-4xl font-bold tracking-tight text-[#072f2e] sm:text-5xl">
-                    Your Face,{" "}
-                    <span className="italic text-[#b58b43]">
-                        Your Style.
-                    </span>
-                </h1>
-
-                <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-500">
-                    Temukan frame yang cocok dengan gayamu.
-                    Coba secara virtual, bandingkan koleksi,
-                    dan pilih kacamata favoritmu.
-                </p>
-            </header>
 
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
                 {/* KOLOM KAMERA */}
