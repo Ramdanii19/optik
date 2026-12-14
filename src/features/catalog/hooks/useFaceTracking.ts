@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -8,7 +9,7 @@ import {
 } from "react";
 
 import type {
-  FaceLandmarker,
+    FaceLandmarker,
 } from "@mediapipe/tasks-vision";
 
 import type {
@@ -25,46 +26,204 @@ const WASM_URL =
 const MODEL_URL =
     "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 
-    let mediaPipeLogFiltered = false;
+// ========================================
+// KONFIGURASI STABILISASI
+// ========================================
+
+const MIN_CUTOFF = 1.5;
+const BETA = 12;
+const DERIVATIVE_CUTOFF = 1;
+const RESET_AFTER_MS = 250;
+
+// ========================================
+// FILTER LOG MEDIAPIPE
+// ========================================
+
+let mediaPipeLogFiltered = false;
 
 function filterMediaPipeLog() {
-  if (mediaPipeLogFiltered) return;
+    if (mediaPipeLogFiltered) return;
 
-  const originalError = console.error.bind(console);
+    const originalError =
+        console.error.bind(console);
 
-  console.error = (...args: unknown[]) => {
-    const message = args.map(String).join(" ");
+    console.error = (...args: unknown[]) => {
+        const message = args.map(String).join(" ");
 
-    if (
-      message.includes(
-        "Created TensorFlow Lite XNNPACK delegate for CPU"
-      )
-    ) {
-      return;
+        if (
+            message.includes(
+                "Created TensorFlow Lite XNNPACK delegate for CPU"
+            )
+        ) {
+            return;
+        }
+
+        originalError(...args);
+    };
+
+    mediaPipeLogFiltered = true;
+}
+
+// ========================================
+// ONE EURO FILTER
+// ========================================
+
+class OneEuroFilter {
+    private previousValue: number | null = null;
+
+    private previousRawValue: number | null = null;
+
+    private previousDerivative = 0;
+
+    private previousTimestamp: number | null = null;
+
+    private smoothingFactor(
+        deltaTime: number,
+        cutoff: number
+    ): number {
+        const r =
+            2 * Math.PI * cutoff * deltaTime;
+
+        return r / (r + 1);
     }
 
-    originalError(...args);
-  };
+    private smooth(
+        alpha: number,
+        value: number,
+        previous: number
+    ): number {
+        return (
+            alpha * value +
+            (1 - alpha) * previous
+        );
+    }
 
-  mediaPipeLogFiltered = true;
+    filter(
+        value: number,
+        timestamp: number
+    ): number {
+        if (
+            this.previousValue === null ||
+            this.previousRawValue === null ||
+            this.previousTimestamp === null
+        ) {
+            this.previousValue = value;
+            this.previousRawValue = value;
+            this.previousTimestamp = timestamp;
+
+            return value;
+        }
+
+        const elapsed =
+            timestamp - this.previousTimestamp;
+
+        if (
+            elapsed <= 0 ||
+            elapsed > RESET_AFTER_MS
+        ) {
+            this.reset();
+
+            this.previousValue = value;
+            this.previousRawValue = value;
+            this.previousTimestamp = timestamp;
+
+            return value;
+        }
+
+        const deltaTime = elapsed / 1000;
+
+        const derivative =
+            (value - this.previousRawValue) /
+            deltaTime;
+
+        const derivativeAlpha =
+            this.smoothingFactor(
+                deltaTime,
+                DERIVATIVE_CUTOFF
+            );
+
+        const filteredDerivative =
+            this.smooth(
+                derivativeAlpha,
+                derivative,
+                this.previousDerivative
+            );
+
+        const cutoff =
+            MIN_CUTOFF +
+            BETA * Math.abs(filteredDerivative);
+
+        const alpha =
+            this.smoothingFactor(
+                deltaTime,
+                cutoff
+            );
+
+        const filteredValue =
+            this.smooth(
+                alpha,
+                value,
+                this.previousValue
+            );
+
+        this.previousValue = filteredValue;
+
+        this.previousRawValue = value;
+
+        this.previousDerivative =
+            filteredDerivative;
+
+        this.previousTimestamp = timestamp;
+
+        return filteredValue;
+    }
+
+    reset() {
+        this.previousValue = null;
+        this.previousRawValue = null;
+        this.previousDerivative = 0;
+        this.previousTimestamp = null;
+    }
 }
+
+// ========================================
+// FILTER LANDMARK WAJAH
+// ========================================
+
+interface LandmarkFilter {
+    x: OneEuroFilter;
+    y: OneEuroFilter;
+    z: OneEuroFilter;
+}
+
+function createLandmarkFilter(): LandmarkFilter {
+    return {
+        x: new OneEuroFilter(),
+        y: new OneEuroFilter(),
+        z: new OneEuroFilter(),
+    };
+}
+
 // ========================================
 // INISIALISASI FACE LANDMARKER
 // ========================================
 
 async function createFaceLandmarker(): Promise<FaceLandmarker> {
-  filterMediaPipeLog();
+    filterMediaPipeLog();
 
-  const {
-    FaceLandmarker,
-    FilesetResolver,
-  } = await import("@mediapipe/tasks-vision");
+    const {
+        FaceLandmarker,
+        FilesetResolver,
+    } = await import("@mediapipe/tasks-vision");
 
-  const vision =
-    await FilesetResolver.forVisionTasks(WASM_URL);
+    const vision =
+        await FilesetResolver.forVisionTasks(
+            WASM_URL
+        );
 
     try {
         // Prioritaskan GPU untuk performa real-time.
+
         return await FaceLandmarker.createFromOptions(
             vision,
             {
@@ -74,15 +233,24 @@ async function createFaceLandmarker(): Promise<FaceLandmarker> {
                 },
 
                 runningMode: "VIDEO",
+
                 numFaces: 1,
 
                 minFaceDetectionConfidence: 0.5,
+
                 minFacePresenceConfidence: 0.5,
+
                 minTrackingConfidence: 0.5,
+
+                outputFaceBlendshapes: false,
+
+                outputFacialTransformationMatrixes: false,
             }
         );
+
     } catch {
         // Gunakan CPU jika GPU tidak didukung.
+
         return await FaceLandmarker.createFromOptions(
             vision,
             {
@@ -92,11 +260,18 @@ async function createFaceLandmarker(): Promise<FaceLandmarker> {
                 },
 
                 runningMode: "VIDEO",
+
                 numFaces: 1,
 
                 minFaceDetectionConfidence: 0.5,
+
                 minFacePresenceConfidence: 0.5,
+
                 minTrackingConfidence: 0.5,
+
+                outputFaceBlendshapes: false,
+
+                outputFacialTransformationMatrixes: false,
             }
         );
     }
@@ -114,6 +289,14 @@ export default function useFaceTracking(
 
     const lastTimestampRef = useRef(-1);
 
+    const lastFaceTimestampRef = useRef(-1);
+
+    const filtersRef =
+        useRef<LandmarkFilter[]>([]);
+
+    const lastLandmarksRef =
+        useRef<FacePoint[] | null>(null);
+
     const [ready, setReady] =
         useState(false);
 
@@ -124,37 +307,97 @@ export default function useFaceTracking(
         useState("");
 
     // ========================================
+    // RESET STABILISASI
+    // ========================================
+
+    const resetTracking = useCallback(() => {
+        filtersRef.current = [];
+
+        lastLandmarksRef.current = null;
+
+        lastFaceTimestampRef.current = -1;
+    }, []);
+
+    // ========================================
+    // STABILISASI LANDMARK WAJAH
+    // ========================================
+
+    const stabilizeLandmarks = useCallback(
+        (
+            landmarks: FacePoint[],
+            timestamp: number
+        ): FacePoint[] => {
+            if (
+                filtersRef.current.length !==
+                landmarks.length
+            ) {
+                filtersRef.current =
+                    landmarks.map(() =>
+                        createLandmarkFilter()
+                    );
+            }
+
+            return landmarks.map(
+                (point, index) => {
+                    const filter =
+                        filtersRef.current[index];
+
+                    return {
+                        ...point,
+
+                        x: filter.x.filter(
+                            point.x,
+                            timestamp
+                        ),
+
+                        y: filter.y.filter(
+                            point.y,
+                            timestamp
+                        ),
+
+                        z: filter.z.filter(
+                            point.z ?? 0,
+                            timestamp
+                        ),
+                    };
+                }
+            );
+        },
+        []
+    );
+
+    // ========================================
     // MEMUAT MODEL AI
     // ========================================
 
     useEffect(() => {
         if (!enabled) {
-            setReady(false);
-            setLoading(false);
-            setError("");
-
-            lastTimestampRef.current = -1;
-
             return;
         }
 
         let disposed = false;
 
-        let instance: FaceLandmarker | null = null;
+        let instance: FaceLandmarker | null =
+            null;
 
         async function initialize() {
             if (disposed) return;
 
             setLoading(true);
+
             setReady(false);
+
             setError("");
+
+            resetTracking();
 
             try {
                 const landmarker =
                     await createFaceLandmarker();
 
-                // Kamera sudah dimatikan atau halaman
-                // sudah ditutup ketika model selesai dimuat.
+                // Kamera dimatikan sebelum model
+                // selesai dimuat.
+
                 if (disposed) {
                     landmarker.close();
                     return;
@@ -162,11 +405,15 @@ export default function useFaceTracking(
 
                 instance = landmarker;
 
-                landmarkerRef.current = landmarker;
+                landmarkerRef.current =
+                    landmarker;
 
                 lastTimestampRef.current = -1;
 
+                resetTracking();
+
                 setReady(true);
+
             } catch (err) {
                 if (disposed) return;
 
@@ -177,6 +424,7 @@ export default function useFaceTracking(
                         ? err.message
                         : "Gagal memuat model deteksi wajah."
                 );
+
             } finally {
                 if (!disposed) {
                     setLoading(false);
@@ -184,8 +432,9 @@ export default function useFaceTracking(
             }
         }
 
-        // Menunda inisialisasi agar effect sementara
-        // React Strict Mode dapat dibatalkan.
+        // Mencegah inisialisasi ganda pada
+        // React Strict Mode.
+
         const timer = window.setTimeout(() => {
             void initialize();
         }, 100);
@@ -199,18 +448,24 @@ export default function useFaceTracking(
 
             window.clearTimeout(timer);
 
-            if (landmarkerRef.current === instance) {
+            if (
+                landmarkerRef.current === instance
+            ) {
                 landmarkerRef.current = null;
             }
 
             if (instance) {
                 instance.close();
+
                 instance = null;
             }
 
             lastTimestampRef.current = -1;
+
+            resetTracking();
         };
-    }, [enabled]);
+
+    }, [enabled, resetTracking]);
 
     // ========================================
     // DETEKSI WAJAH REAL-TIME
@@ -225,6 +480,7 @@ export default function useFaceTracking(
                 landmarkerRef.current;
 
             if (
+                !enabled ||
                 !landmarker ||
                 video.readyState < 2 ||
                 video.videoWidth <= 0 ||
@@ -236,33 +492,81 @@ export default function useFaceTracking(
 
             // MediaPipe membutuhkan timestamp
             // yang selalu meningkat.
+
             if (
-                timestamp <= lastTimestampRef.current
+                timestamp <=
+                lastTimestampRef.current
             ) {
-                return null;
+                return lastLandmarksRef.current;
             }
 
             lastTimestampRef.current = timestamp;
 
-            // Mendeteksi titik wajah dari video.
-            const result = landmarker.detectForVideo(
-                video,
-                timestamp
-            );
+            try {
+                const result =
+                    landmarker.detectForVideo(
+                        video,
+                        timestamp
+                    );
 
-            const landmarks =
-                result.faceLandmarks[0];
+                const landmarks =
+                    result.faceLandmarks[0];
 
-            if (
-                !landmarks ||
-                landmarks.length === 0
-            ) {
-                return null;
+                // ========================================
+                // WAJAH TIDAK TERDETEKSI
+                // ========================================
+
+                if (
+                    !landmarks ||
+                    landmarks.length === 0
+                ) {
+                    resetTracking();
+
+                    return null;
+                }
+
+                // ========================================
+                // RESET JIKA TRACKING TERPUTUS
+                // ========================================
+
+                if (
+                    lastFaceTimestampRef.current >= 0 &&
+                    timestamp -
+                        lastFaceTimestampRef.current >
+                        RESET_AFTER_MS
+                ) {
+                    resetTracking();
+                }
+
+                // ========================================
+                // STABILISASI POSISI WAJAH
+                // ========================================
+
+                const stabilizedLandmarks =
+                    stabilizeLandmarks(
+                        landmarks,
+                        timestamp
+                    );
+
+                lastFaceTimestampRef.current =
+                    timestamp;
+
+                lastLandmarksRef.current =
+                    stabilizedLandmarks;
+
+                return stabilizedLandmarks;
+
+            } catch (err) {
+                resetTracking();
+
+                throw err;
             }
-
-            return landmarks;
         },
-        []
+        [
+            enabled,
+            resetTracking,
+            stabilizeLandmarks,
+        ]
     );
 
     // ========================================
@@ -270,12 +574,17 @@ export default function useFaceTracking(
     // ========================================
 
     return {
-        ready: enabled && ready,
+        ready:
+            enabled &&
+            ready &&
+            landmarkerRef.current !== null,
 
         loading: enabled && loading,
 
         error: enabled ? error : "",
 
         detectFace,
+
+        resetTracking,
     };
 }
