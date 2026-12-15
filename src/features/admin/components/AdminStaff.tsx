@@ -261,9 +261,9 @@ export default function AdminStaff() {
         staff: state.staff.map((item) =>
           item.id === editingId
             ? {
-                ...item,
-                ...data,
-              }
+              ...item,
+              ...data,
+            }
             : item
         ),
       }));
@@ -280,8 +280,8 @@ export default function AdminStaff() {
         typeof crypto.randomUUID === "function"
           ? crypto.randomUUID()
           : `s${Date.now()}-${Math.random()
-              .toString(36)
-              .slice(2, 9)}`;
+            .toString(36)
+            .slice(2, 9)}`;
 
       update((state) => ({
         staff: [
@@ -313,9 +313,9 @@ export default function AdminStaff() {
       staff: state.staff.map((employee) =>
         employee.id === item.id
           ? {
-              ...employee,
-              active: nextActive,
-            }
+            ...employee,
+            active: nextActive,
+          }
           : employee
       ),
     }));
@@ -370,30 +370,22 @@ export default function AdminStaff() {
         </button>
       </PageHeader>
 
-      {/* INFORMASI PENYIMPANAN LOKAL */}
-
-      <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-
-        <Icon
-          name="info"
-          className="text-amber-600"
-        />
-
+      {/* TODO: Integrasikan API pengelolaan karyawan
+    dan sinkronisasi hak akses akun. */}
+      <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800">
+        <Icon name="info" />
         <div>
-          <p className="text-sm font-semibold text-amber-800">
-            Pengelolaan Karyawan Lokal
+          <p className="font-semibold">
+            Informasi Karyawan
           </p>
-
-          <p className="mt-1 text-xs leading-relaxed text-amber-700">
-            Data karyawan saat ini dikelola secara
-            lokal dan belum tersinkronisasi dengan
-            database backend. Perubahan status
-            karyawan tidak mengubah hak akses akun
-            login.
+          <p className="mt-1 text-sm">
+            Data karyawan masih dikelola secara lokal.
+            Perubahan status belum memengaruhi hak akses akun.
           </p>
         </div>
-
       </div>
+
+      {/* STATISTIK */}
 
       {/* STATISTIK */}
 
@@ -783,11 +775,6 @@ export default function AdminStaff() {
           </form>
         </Modal>
       )}
-
-      <p className="text-center text-xs text-slate-400">
-        Daftar karyawan lokal — belum terhubung
-        dengan layanan pengelolaan karyawan backend.
-      </p>
     </>
   );
 }

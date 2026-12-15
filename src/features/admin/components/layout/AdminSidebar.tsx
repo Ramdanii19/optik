@@ -29,6 +29,7 @@ const MENU = [
   ["/admin/catat", "document_scanner", "Catat Pesanan"],
   ["/admin/validasi", "fact_check", "Cek Detail Resep"],
   ["/admin/lab", "precision_manufacturing", "Proses Lab"],
+  ["/admin/katalog", "eyeglasses", "Katalog Frame"],
   ["/admin/resep", "description", "Data Resep"],
   ["/admin/pelanggan", "group", "Daftar Pelanggan"],
   ["/admin/chat", "chat", "Chat WhatsApp"],

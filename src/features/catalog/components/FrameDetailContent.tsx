@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CircleAlert, RefreshCw } from "lucide-react";
+import {
+  CircleAlert,
+  RefreshCw,
+  ScanFace,
+  ArrowRight,
+} from "lucide-react";
 import type { Frame } from "@/features/catalog/data/frames";
 import FrameGallery from "@/features/catalog/components/FrameGallery";
 import FrameInformationTabs from "@/features/catalog/components/FrameInformationTabs";
@@ -168,6 +173,38 @@ export default function FrameDetailContent({
           reviewSummary={reviewSummary}
         />
       </div>
+
+      <section className="my-8 flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-[#dce7e3] bg-[#edf5f1] p-6 sm:p-8">
+        <div className="flex items-center gap-4">
+          <div className="hidden size-16 shrink-0 items-center justify-center rounded-2xl bg-white text-[#0F4C4A] shadow-sm sm:flex">
+            <ScanFace size={32} />
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[#186764]">
+              Virtual Try-On
+            </p>
+
+            <h2 className="mt-1 font-serif text-xl font-bold text-[#072f2e] sm:text-2xl">
+              Cocok nggak, ya, di wajahmu?
+            </h2>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Coba {frame.name} secara langsung
+              menggunakan kamera sebelum membeli.
+            </p>
+          </div>
+        </div>
+
+        <Link
+          href={`/katalog/${encodeURIComponent(frame.id)}/coba`}
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0F4C4A] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#072f2e]"
+        >
+          <ScanFace size={18} />
+          Coba Sekarang
+          <ArrowRight size={16} />
+        </Link>
+      </section>
 
       <FrameInformationTabs
         frame={frame}
