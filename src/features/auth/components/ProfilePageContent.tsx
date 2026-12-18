@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -11,7 +11,8 @@ import {
   LogOut,
   Mail,
   RefreshCw,
-  ShieldCheck,
+  Pencil,
+  Phone,
   UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +22,7 @@ import {
   fetchAuthProfile,
   getCurrentUser,
   logoutUser,
+  updateAuthProfile,
   type AuthProfile,
 } from "@/services/userService";
 
@@ -53,6 +55,12 @@ export default function ProfilePageContent() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [editError, setEditError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -100,7 +108,94 @@ export default function ProfilePageContent() {
     setReloadKey((key) => key + 1);
   }
 
+  function startEditing() {
+    if (!profile) return;
+
+    setName(profile.name);
+    setPhone(profile.phone ?? "");
+    setEditError("");
+    setIsEditing(true);
+  }
+
+  function cancelEditing() {
+    setIsEditing(false);
+    setEditError("");
+  }
+
+  async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!profile || isSaving) return;
+
+    const normalizedName = name.trim();
+    const normalizedPhone = phone.trim();
+    const existingPhone = profile.phone ?? "";
+
+    setEditError("");
+
+    if (!normalizedName || normalizedName.length > 100) {
+      setEditError("Nama wajib diisi dan maksimal 100 karakter.");
+      return;
+    }
+
+    if (existingPhone && !normalizedPhone) {
+      setEditError("Masukkan nomor WhatsApp pengganti.");
+      return;
+    }
+
+    const changes: {
+      name?: string;
+      phone?: string;
+    } = {};
+
+    if (normalizedName !== profile.name) {
+      changes.name = normalizedName;
+    }
+
+    if (normalizedPhone !== existingPhone && normalizedPhone) {
+      changes.phone = normalizedPhone;
+    }
+
+    if (Object.keys(changes).length === 0) {
+      setIsEditing(false);
+      return;
+    }
+
+    setIsSaving(true);
+
+    try {
+      const updated = await updateAuthProfile(changes);
+
+      setProfile(updated);
+      setIsEditing(false);
+
+      toast.success("Profil berhasil diperbarui.");
+    } catch (cause) {
+      if (cause instanceof AuthApiError && cause.status === 401) {
+        logoutUser();
+        toast.error("Sesi telah berakhir. Silakan masuk kembali.");
+        router.replace("/login");
+        return;
+      }
+
+      const message =
+        cause instanceof AuthApiError
+          ? cause.fieldErrors.name ||
+            cause.fieldErrors.phone ||
+            cause.message
+          : cause instanceof Error
+            ? cause.message
+            : "Profil gagal diperbarui. Silakan coba lagi.";
+
+      setEditError(message);
+      toast.error(message);
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   function handleLogout() {
+    if (isSaving) return;
     logoutUser();
     toast.success("Anda berhasil keluar.");
     router.replace("/");
@@ -204,10 +299,125 @@ export default function ProfilePageContent() {
                       Detail profil
                     </h3>
                   </div>
-                  <ShieldCheck aria-hidden="true" className="size-5 text-main" />
+                  {!isEditing && (
+                    <button
+                      type="button"
+                      onClick={startEditing}
+                      className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-main/20 bg-main/5 px-3 py-2.5 text-xs font-semibold text-main transition-colors hover:bg-main hover:text-white sm:px-4 sm:text-sm"
+                    >
+                      <Pencil aria-hidden="true" className="size-4" />
+                      Edit Profil
+                    </button>
+                  )}
                 </div>
 
+                {isEditing ? (
+                  <form
+                    onSubmit={handleSaveProfile}
+                    className="mt-6 space-y-5"
+                  >
+                    <div>
+                      <label
+                        htmlFor="profile-name"
+                        className="mb-2 block text-sm font-semibold text-ink"
+                      >
+                        Nama lengkap
+                      </label>
+
+                      <input
+                        id="profile-name"
+                        type="text"
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        maxLength={100}
+                        autoComplete="name"
+                        required
+                        disabled={isSaving}
+                        placeholder="Masukkan nama lengkap"
+                        className="h-12 w-full rounded-xl border border-border-light bg-white px-4 text-sm text-ink outline-none transition-colors focus:border-main focus:ring-2 focus:ring-main/15"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="profile-phone"
+                        className="mb-2 block text-sm font-semibold text-ink"
+                      >
+                        Nomor WhatsApp
+                      </label>
+
+                      <input
+                        id="profile-phone"
+                        type="tel"
+                        value={phone}
+                        onChange={(event) => setPhone(event.target.value)}
+                        autoComplete="tel"
+                        disabled={isSaving}
+                        placeholder="Contoh: 081234567890"
+                        className="h-12 w-full rounded-xl border border-border-light bg-white px-4 text-sm text-ink outline-none transition-colors focus:border-main focus:ring-2 focus:ring-main/15"
+                      />
+                    </div>
+
+                    <div className="rounded-xl border border-border-light bg-page p-4">
+                      <p className="text-xs font-medium text-muted-foreground">
+                        Email akun
+                      </p>
+                      <p className="mt-1 break-all text-sm font-semibold text-ink">
+                        {profile.email}
+                      </p>
+                    </div>
+
+                    {editError && (
+                      <p
+                        role="alert"
+                        className="rounded-xl bg-red-50 p-3 text-sm text-red-600"
+                      >
+                        {editError}
+                      </p>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-3 border-t border-border-light pt-5 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={cancelEditing}
+                        disabled={isSaving}
+                        className="h-11 cursor-pointer rounded-xl border border-border-light bg-white text-sm font-semibold text-ink hover:bg-page disabled:opacity-50"
+                      >
+                        Batal
+                      </button>
+
+                      <button
+                        type="submit"
+                        disabled={isSaving}
+                        className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-main px-4 text-sm font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isSaving ? "Menyimpan..." : "Simpan Perubahan"}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
                 <dl className="mt-5 grid gap-4 sm:grid-cols-2">
+                  <div className="rounded-2xl border border-border-light bg-page/70 p-4">
+                    <dt className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                      <UserRound aria-hidden="true" className="size-4 text-main" />
+                      Nama lengkap
+                    </dt>
+
+                    <dd className="mt-2 break-words text-sm font-semibold text-ink">
+                      {profile.name}
+                    </dd>
+                  </div>
+
+                  <div className="rounded-2xl border border-border-light bg-page/70 p-4">
+                    <dt className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                      <Phone aria-hidden="true" className="size-4 text-main" />
+                      Nomor WhatsApp
+                    </dt>
+
+                    <dd className="mt-2 break-words text-sm font-semibold text-ink">
+                      {profile.phone || "Belum ditambahkan"}
+                    </dd>
+                  </div>
                   <div className="rounded-2xl border border-border-light bg-page/70 p-4">
                     <dt className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                       <Mail aria-hidden="true" className="size-4 text-main" />
@@ -236,6 +446,7 @@ export default function ProfilePageContent() {
                     </dd>
                   </div>
                 </dl>
+                )}
               </div>
             </article>
 

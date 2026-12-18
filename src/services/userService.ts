@@ -9,6 +9,7 @@ export interface AuthUser {
 }
 
 export interface AuthProfile extends AuthUser {
+  phone: string | null;
   createdAt: string | null;
 }
 
@@ -280,8 +281,14 @@ export async function loginUser({
   return session.user;
 }
 
-export async function fetchAuthProfile(
-  signal?: AbortSignal
+export interface UpdateProfilePayload {
+  name?: string;
+  phone?: string;
+}
+
+async function requestAuthProfile(
+  signal?: AbortSignal,
+  changes?: UpdateProfilePayload
 ): Promise<AuthProfile> {
   const token = getAuthToken();
   if (!token) {
@@ -307,7 +314,16 @@ export async function fetchAuthProfile(
   let response: Response;
   try {
     response = await fetch(profileUrl, {
-      headers: { Authorization: `Bearer ${token}` },
+      method: changes ? "PATCH" : "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(changes && {
+          "Content-Type": "application/json",
+        }),
+      },
+      ...(changes && {
+        body: JSON.stringify(changes),
+      }),
       cache: "no-store",
       signal,
     });
@@ -367,10 +383,68 @@ export async function fetchAuthProfile(
         ? profile.name
         : profile.email.split("@")[0],
     email: profile.email,
+    phone: typeof profile.phone === "string" ? profile.phone : null,
     role: role === "ADMIN" ? "admin" : "customer",
     createdAt:
       typeof profile.createdAt === "string" ? profile.createdAt : null,
   };
+}
+
+export async function fetchAuthProfile(
+  signal?: AbortSignal
+): Promise<AuthProfile> {
+  return requestAuthProfile(signal);
+}
+
+export async function updateAuthProfile(
+  changes: UpdateProfilePayload
+): Promise<AuthProfile> {
+  const session = readStoredAuthSession();
+
+  if (!session) {
+    throw new AuthApiError(
+      "Sesi login tidak ditemukan. Silakan masuk kembali.",
+      401
+    );
+  }
+
+  const updated = await requestAuthProfile(undefined, changes);
+  const activeSession = readStoredAuthSession();
+
+  if (
+    !activeSession ||
+    activeSession.token !== session.token ||
+    activeSession.user.id !== updated.id
+  ) {
+    throw new AuthApiError(
+      "Sesi login telah berubah. Silakan masuk kembali.",
+      401
+    );
+  }
+
+  const user: AuthUser = {
+    id: updated.id,
+    name: updated.name,
+    email: updated.email,
+    role: updated.role,
+  };
+
+  try {
+    window.sessionStorage.setItem(
+      AUTH_SESSION_KEY,
+      JSON.stringify({
+        token: activeSession.token,
+        user,
+      })
+    );
+
+    notifyAuthChange();
+  } catch {
+    // Profil sudah tersimpan di backend.
+    // Sesi dapat diperbarui dengan login kembali.
+  }
+
+  return updated;
 }
 
 export async function registerUser({
