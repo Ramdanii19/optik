@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { MapPin, MessageCircle } from "lucide-react";
 
 const collectionLinks = [
   { label: "Kacamata pria", href: "/katalog" },
@@ -41,7 +40,7 @@ export default function SiteFooter() {
             </Link>
 
             <p className="mt-4 max-w-sm text-sm leading-[22px] text-white/65">
-              Optik di Semarang yang merakit lensa sesuai resep, mengkurasi frame,
+              Optik di Bandung yang merakit lensa sesuai resep, mengkurasi frame,
               dan membantu memilih lewat Face Match, didampingi optometris
               bersertifikasi.
             </p>
@@ -53,10 +52,8 @@ export default function SiteFooter() {
 
           <section>
             <h2 className="text-sm font-medium text-white">Toko & laboratorium</h2>
-            <p className="mt-4 flex gap-3 text-sm leading-[22px] text-white/65">
-              <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.5} />
-              Jl. Pandanaran No.79, Mugassari, Semarang Selatan, Kota Semarang,
-              Jawa Tengah 50249
+            <p className="mt-4 text-sm leading-[22px] text-white/65">
+              Bandung, Jawa Barat
             </p>
 
             <dl className="mt-5 grid gap-2 border-t border-white/10 pt-5 text-sm leading-[22px]">
@@ -69,10 +66,7 @@ export default function SiteFooter() {
                 <dd className="tabular-nums text-white/90">10.00–17.00 WIB</dd>
               </div>
               <div className="flex items-center justify-between gap-4">
-                <dt className="flex items-center gap-2 text-white/65">
-                  <MessageCircle aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />
-                  WhatsApp refraksi
-                </dt>
+                <dt className="text-white/65">WhatsApp refraksi</dt>
                 <dd>
                   <a
                     className="whitespace-nowrap tabular-nums text-white underline decoration-white/30 underline-offset-4 transition-colors duration-150 hover:decoration-white"
@@ -89,7 +83,7 @@ export default function SiteFooter() {
         </div>
 
         <div className="mt-16 flex flex-col gap-2 border-t border-white/10 pt-6 text-[13px] text-white/50 sm:flex-row sm:justify-between">
-          <p>© 2026 Optik ABC · Kacamata79 Semarang</p>
+          <p>© 2026 Optik ABC · Kacamata79 Bandung</p>
           <p className="flex gap-6">
             <Link className="transition-colors duration-150 hover:text-white" href="/privacy">
               Privasi

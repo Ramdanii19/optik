@@ -15,9 +15,9 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: "Optik ABC | Kacamata79 Semarang",
+  title: "Optik ABC | Kacamata79 Bandung",
   description:
-    "Optik ABC di Semarang: pilih frame lewat Face Match, pesan lensa sesuai resep, dan pantau pesanan kacamata.",
+    "Optik ABC di Bandung: pilih frame lewat Face Match, pesan lensa sesuai resep, dan pantau pesanan kacamata.",
   icons: {
     icon: "/logo/logo.png",
   },

@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import SectionHeading from "@/components/custom-ui/SectionHeading";
 
 interface ProductCategory {
@@ -56,15 +55,10 @@ export default function ProductCategoriesSection() {
           title="Belanja berdasarkan kategori"
           action={
             <Link
-              className="group inline-flex items-center gap-2 text-[15px] text-main transition-colors duration-150 hover:text-primary-hover"
+              className="text-[15px] text-main underline decoration-main/30 underline-offset-[6px] transition-colors duration-150 hover:decoration-main"
               href="/katalog"
             >
               Lihat semua frame
-              <ArrowRight
-                aria-hidden="true"
-                className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                strokeWidth={1.5}
-              />
             </Link>
           }
         />
@@ -104,13 +98,8 @@ export default function ProductCategoriesSection() {
                 <span className="block text-[15px] leading-6 text-ink">
                   Semua model di katalog
                 </span>
-                <span className="mt-3 inline-flex items-center gap-2 text-sm text-main">
+                <span className="mt-3 block text-sm text-main underline decoration-main/30 underline-offset-4 group-hover:decoration-main">
                   Buka katalog
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                    strokeWidth={1.5}
-                  />
                 </span>
               </span>
             </span>

@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowRight, BadgeCheck, RefreshCw } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -175,11 +174,10 @@ export default function TestimonialsSection() {
         <div className="rounded-2xl border border-border-light bg-surface px-6 py-10 text-center">
           <p className="text-[15px] text-ink">{loadError}</p>
           <button
-            className="mt-4 inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border-light bg-surface-raised px-4 text-sm text-ink transition-colors duration-150 hover:bg-surface-subtle"
+            className="mt-4 inline-flex h-9 cursor-pointer items-center rounded-lg border border-border-light bg-surface-raised px-4 text-sm text-ink transition-colors duration-150 hover:bg-surface-subtle"
             onClick={retryLoading}
             type="button"
           >
-            <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.5} />
             Muat ulang ulasan
           </button>
         </div>
@@ -214,10 +212,7 @@ export default function TestimonialsSection() {
             >
               <div className="flex items-center justify-between gap-3">
                 <RatingStars rating={review.rating} />
-                <span className="inline-flex items-center gap-1.5 text-xs text-subtle">
-                  <BadgeCheck aria-hidden="true" className="size-4" strokeWidth={1.5} />
-                  Terverifikasi
-                </span>
+                <span className="text-xs text-subtle">Terverifikasi</span>
               </div>
 
               <blockquote className="mt-4 text-[15px] leading-6 text-ink">
@@ -247,15 +242,10 @@ export default function TestimonialsSection() {
 
       <div className="mt-6">
         <Link
-          className="group inline-flex items-center gap-2 text-[15px] text-main transition-colors duration-150 hover:text-primary-hover"
+          className="text-[15px] text-main underline decoration-main/30 underline-offset-[6px] transition-colors duration-150 hover:decoration-main"
           href="/ulasan"
         >
           {totalCount > 0 ? `Lihat semua ${totalCount} ulasan` : "Lihat semua ulasan"}
-          <ArrowRight
-            aria-hidden="true"
-            className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
-            strokeWidth={1.5}
-          />
         </Link>
       </div>
       </div>

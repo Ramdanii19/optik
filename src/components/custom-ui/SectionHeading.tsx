@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import MeasureRule from "@/components/custom-ui/MeasureRule";
 
 interface SectionHeadingProps {
   title: string;
@@ -31,10 +30,7 @@ export default function SectionHeading({
     >
       <div className="min-w-0">
         {eyebrow && (
-          <p className="flex items-center gap-3 text-[13px] leading-5 text-subtle">
-            <MeasureRule className="text-subtle/70" width={32} />
-            {eyebrow}
-          </p>
+          <p className="text-[13px] leading-5 text-subtle">{eyebrow}</p>
         )}
         <h2
           className={cn(

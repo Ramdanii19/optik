@@ -12,7 +12,7 @@ export const reviews: CustomerReview[] = [
   {
     name: "Dimas Arya",
     initials: "DA",
-    city: "Semarang",
+    city: "Bandung",
     product: "Sekar Titanium S3",
     rating: 5,
     quote:

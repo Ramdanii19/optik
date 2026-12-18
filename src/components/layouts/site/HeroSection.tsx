@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowRight, MapPin } from "lucide-react";
 
 export default function HeroSection() {
   return (
@@ -33,15 +32,10 @@ export default function HeroSection() {
               Coba Face Match
             </Link>
             <Link
-              className="group inline-flex h-12 items-center gap-2 text-[15px] text-white/85 transition-colors duration-150 hover:text-white"
+              className="inline-flex h-12 items-center text-[15px] text-white/85 underline decoration-white/30 underline-offset-[6px] transition-colors duration-150 hover:text-white hover:decoration-white"
               href="/katalog"
             >
               Lihat katalog frame
-              <ArrowRight
-                aria-hidden="true"
-                className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                strokeWidth={1.5}
-              />
             </Link>
           </div>
         </div>
@@ -49,10 +43,7 @@ export default function HeroSection() {
 
       <div className="mx-auto w-full max-w-[1440px] px-5 pb-6 sm:px-8 lg:px-10">
         <div className="flex flex-col gap-2 border-t border-white/15 pt-4 text-[13px] leading-5 text-white/65 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-center gap-2">
-            <MapPin aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />
-            Jl. Pandanaran No.79, Semarang Selatan
-          </p>
+          <p>Toko dan laboratorium lensa di Bandung</p>
           <p className="tabular-nums">Senin–Sabtu 09.00–20.00 · Minggu 10.00–17.00 WIB</p>
         </div>
       </div>

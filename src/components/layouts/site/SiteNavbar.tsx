@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Heart,
-  LogOut,
   Menu,
   ShoppingCart,
   UserRound,
@@ -109,11 +108,11 @@ export default function SiteNavbar() {
             width={1774}
           />
           <span className="flex items-baseline gap-2">
-            <span className="text-[17px] font-semibold leading-none text-white">
+            <span className="whitespace-nowrap text-[17px] font-semibold leading-none text-white">
               Optik ABC
             </span>
-            <span className="hidden text-xs leading-none text-white/55 sm:inline">
-              Kacamata79 Semarang
+            <span className="hidden whitespace-nowrap text-xs leading-none text-white/55 xl:inline">
+              Kacamata79 Bandung
             </span>
           </span>
         </Link>
@@ -213,7 +212,6 @@ export default function SiteNavbar() {
                       role="menuitem"
                       type="button"
                     >
-                      <LogOut aria-hidden="true" className="size-4" />
                       Keluar
                     </button>
                   </div>
@@ -286,7 +284,6 @@ export default function SiteNavbar() {
                   href="/favorit"
                   onClick={() => setIsMenuOpen(false)}
                 >
-                  <Heart aria-hidden="true" className="size-4" />
                   Favorit{favoriteCount > 0 ? ` (${favoriteCount})` : ""}
                 </Link>
                 <Link
@@ -295,7 +292,6 @@ export default function SiteNavbar() {
                   href="/keranjang"
                   onClick={() => setIsMenuOpen(false)}
                 >
-                  <ShoppingCart aria-hidden="true" className="size-4" />
                   Keranjang{cartCount > 0 ? ` (${cartCount})` : ""}
                 </Link>
                 <button
@@ -339,7 +335,6 @@ export default function SiteNavbar() {
                       role="menuitem"
                       type="button"
                     >
-                      <LogOut aria-hidden="true" className="size-4" />
                       Keluar
                     </button>
                   </div>

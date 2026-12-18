@@ -199,7 +199,7 @@ export default function ReviewForm({
             id="review-city"
             maxLength={80}
             onChange={(event) => setCity(event.currentTarget.value)}
-            placeholder="Contoh: Semarang"
+            placeholder="Contoh: Bandung"
             type="text"
             value={city}
           />

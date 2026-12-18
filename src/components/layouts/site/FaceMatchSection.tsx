@@ -1,7 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import MeasureRule from "@/components/custom-ui/MeasureRule";
 
 const shapeResults = [
   { label: "Oval", confidence: 86 },
@@ -17,10 +15,7 @@ export default function FaceMatchSection() {
     >
       <div className="mx-auto grid max-w-[1440px] items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
         <div className="max-w-[32rem]">
-          <p className="flex items-center gap-3 text-[13px] leading-5 text-subtle">
-            <MeasureRule className="text-subtle/70" width={32} />
-            Face Match
-          </p>
+          <p className="text-[13px] leading-5 text-subtle">Face Match</p>
           <h2
             className="mt-3 font-display text-[32px] font-normal leading-[1.1] tracking-[-0.01em] text-ink sm:text-[44px] sm:tracking-[-0.02em]"
             id="face-match-heading"
@@ -33,11 +28,10 @@ export default function FaceMatchSection() {
             kami.
           </p>
           <Link
-            className="mt-8 inline-flex h-12 items-center gap-2 rounded-[10px] bg-main px-5 text-[15px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-[background-color,transform] duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-main active:scale-[0.98]"
+            className="mt-8 inline-flex h-12 items-center rounded-[10px] bg-main px-5 text-[15px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-[background-color,transform] duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-main active:scale-[0.98]"
             href="/face-match"
           >
             Coba Face Match
-            <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.5} />
           </Link>
         </div>
 
@@ -122,8 +116,7 @@ function FaceMatchPreview() {
             <p className="text-[15px] tabular-nums text-ink">Rp690.000</p>
           </div>
 
-          <div className="mt-4 flex items-end gap-3 text-subtle">
-            <MeasureRule className="text-subtle/70" width={96} />
+          <div className="mt-4 text-subtle">
             <p className="text-xs leading-4 tabular-nums">
               <span className="text-ink-secondary">49</span> lensa ·{" "}
               <span className="text-ink-secondary">19</span> bridge ·{" "}

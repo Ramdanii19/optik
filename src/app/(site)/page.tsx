@@ -6,7 +6,7 @@ import ProductCategoriesSection from "@/components/layouts/site/ProductCategorie
 import TestimonialsSection from "@/components/layouts/site/TestimonialsSection";
 
 export const metadata: Metadata = {
-  title: "Optik ABC | Kacamata79 Semarang",
+  title: "Optik ABC | Kacamata79 Bandung",
   description:
     "Temukan frame dan lensa yang tepat, lalu jelajahi rekomendasi personal dengan Face Match dari Optik ABC.",
 };
