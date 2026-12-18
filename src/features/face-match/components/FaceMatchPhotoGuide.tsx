@@ -1,50 +1,71 @@
-import { CheckCircle2 } from "lucide-react";
-import { Card, CardTitle } from "@/components/ui/card";
-
-const photoGuidelines = [
+const steps = [
   {
-    title: "Wajah menghadap lurus",
-    description: "Tatap kamera dan jangan menoleh.",
+    title: "Ambil atau unggah foto",
+    description: "Satu foto wajah dari depan sudah cukup.",
   },
   {
-    title: "Rambut tak menutup wajah",
-    description: "Pastikan dahi dan rahang terlihat.",
+    title: "Proporsi wajah dibaca",
+    description: "Lebar dahi, tulang pipi, rahang, dan panjang wajah dibandingkan.",
   },
   {
-    title: "Cahaya baik, tanpa kacamata",
-    description: "Lepas kacamata dan cari cahaya yang merata.",
+    title: "Lihat frame yang cocok",
+    description: "Bentuk wajahmu dicocokkan dengan frame di katalog Optik ABC.",
   },
 ];
 
+const photoTips = [
+  "Hadap lurus ke kamera, jangan menoleh",
+  "Rambut tidak menutupi dahi dan rahang",
+  "Lepas kacamata, cari cahaya yang merata",
+];
+
+export function FaceMatchHeading() {
+  return (
+    <div className="max-w-[30rem]">
+      <p className="text-[13px] leading-5 text-subtle">Face Match</p>
+      <h1
+        className="mt-3 font-display text-[36px] font-normal leading-[1.08] tracking-[-0.02em] text-ink sm:text-[48px]"
+        id="face-match-title"
+      >
+        Cari tahu bentuk wajahmu, lalu frame yang pas
+      </h1>
+    </div>
+  );
+}
+
 export default function FaceMatchPhotoGuide() {
   return (
-    <aside>
-      <p className="mb-2.5 text-xs font-bold uppercase tracking-[0.18em] text-primary-mint">
-        Panduan foto ideal
-      </p>
-      <Card className="gap-0 rounded-2xl border border-white/10 bg-white/10 p-3 text-white shadow-xl shadow-black/10 ring-0 backdrop-blur-md sm:p-4">
-        <div className="space-y-2.5">
-          {photoGuidelines.map(({ title, description }, index) => (
-            <div
-              className="flex gap-2 rounded-xl border border-white/5 bg-white/5 p-2.5"
-              key={title}
-            >
-              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-mint/20 text-primary-mint">
-                <CheckCircle2 aria-hidden="true" className="size-4" />
-              </span>
-              <div>
-                <CardTitle className="text-sm font-bold leading-5 text-white">
-                  <span className="sr-only">Langkah {index + 1}: </span>
-                  {title}
-                </CardTitle>
-                <p className="mt-1 text-xs leading-5 text-white/75">
-                  {description}
-                </p>
-              </div>
+    <div className="max-w-[30rem]">
+      <ol className="grid gap-5">
+        {steps.map((step, index) => (
+          <li className="grid grid-cols-[28px_1fr] gap-x-3" key={step.title}>
+            <span className="text-[15px] leading-6 tabular-nums text-subtle">
+              {index + 1}
+            </span>
+            <div>
+              <p className="text-[15px] font-medium leading-6 text-ink">{step.title}</p>
+              <p className="mt-0.5 text-sm leading-[22px] text-ink-secondary">
+                {step.description}
+              </p>
             </div>
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-10 border-t border-border-light pt-6">
+        <p className="text-sm font-medium text-ink">Supaya hasilnya akurat</p>
+        <ul className="mt-3 grid gap-2 text-sm leading-[22px] text-ink-secondary">
+          {photoTips.map((tip) => (
+            <li className="flex gap-3" key={tip}>
+              <span aria-hidden="true" className="text-subtle">–</span>
+              {tip}
+            </li>
           ))}
-        </div>
-      </Card>
-    </aside>
+        </ul>
+        <p className="mt-6 text-[13px] leading-5 text-subtle">
+          Foto diproses sementara di memori dan tidak disimpan di server.
+        </p>
+      </div>
+    </div>
   );
 }

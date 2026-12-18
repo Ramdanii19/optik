@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import FaceMatchCamera from "@/features/face-match/components/FaceMatchCamera";
-import FaceMatchPhotoGuide from "@/features/face-match/components/FaceMatchPhotoGuide";
-import FaceMatchPhotoUploader from "@/features/face-match/components/FaceMatchPhotoUploader";
+import FaceMatchPhotoGuide, {
+  FaceMatchHeading,
+} from "@/features/face-match/components/FaceMatchPhotoGuide";
 import FaceMatchRecommendations from "@/features/face-match/components/FaceMatchRecommendations";
 
 export default function FaceMatchPageContent() {
@@ -21,20 +22,6 @@ export default function FaceMatchPageContent() {
     },
     [],
   );
-
-  useEffect(() => {
-    if (selectedPhoto) return;
-
-    const previousBodyOverflow = document.body.style.overflow;
-    const previousRootOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.documentElement.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = previousBodyOverflow;
-      document.documentElement.style.overflow = previousRootOverflow;
-    };
-  }, [selectedPhoto]);
 
   const handlePhotoReady = useCallback((file: File) => {
     const previewUrl = URL.createObjectURL(file);
@@ -58,43 +45,31 @@ export default function FaceMatchPageContent() {
       {selectedPhoto ? (
         <section
           aria-labelledby="face-match-recommendations-title"
-          className="min-h-screen bg-surface-tint px-5 pb-12 pt-28 text-ink sm:px-8 sm:pt-32 lg:px-10"
+          className="min-h-screen bg-page px-5 pb-20 pt-28 text-ink sm:px-8 lg:px-10"
         >
-          <FaceMatchRecommendations
-            key={selectedPhoto.previewUrl}
-            onScanAnother={scanAnotherPhoto}
-            photoFile={selectedPhoto.file}
-            photoUrl={selectedPhoto.previewUrl}
-          />
+          <div className="mx-auto max-w-[1440px]">
+            <FaceMatchRecommendations
+              key={selectedPhoto.previewUrl}
+              onScanAnother={scanAnotherPhoto}
+              photoFile={selectedPhoto.file}
+              photoUrl={selectedPhoto.previewUrl}
+            />
+          </div>
         </section>
       ) : (
         <section
           aria-labelledby="face-match-title"
-          className="fixed inset-x-0 bottom-0 top-16 z-40 overflow-y-auto bg-hero-teal px-4 text-white sm:px-8 lg:px-10"
+          className="bg-page px-5 pb-20 pt-28 text-ink sm:px-8 lg:px-10 lg:pt-32"
         >
-          <div className="flex min-h-[calc(100svh-4rem)] w-full flex-col justify-center">
-            <header className="mb-3 text-center sm:mb-4">
-              <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-accent-gold">
-                Optik ABC · AI Face Match
-              </p>
-              <h1
-                className="mt-1 font-serif text-xl font-bold leading-tight text-white sm:text-2xl"
-                id="face-match-title"
-              >
-                Temukan Frame Sempurna
-              </h1>
-            </header>
-
-            <div className="grid items-center gap-6 md:grid-cols-[minmax(0,0.82fr)_minmax(250px,1.1fr)_minmax(0,0.82fr)] md:gap-4 lg:gap-8">
-              <div className="order-2 md:order-none">
-                <FaceMatchPhotoGuide />
-              </div>
-              <div className="order-1 md:order-none">
-                <FaceMatchCamera onPhotoReady={handlePhotoReady} />
-              </div>
-              <div className="order-3 md:order-none">
-                <FaceMatchPhotoUploader onPhotoReady={handlePhotoReady} />
-              </div>
+          <div className="mx-auto grid max-w-[1200px] gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:grid-rows-[1fr_auto_1fr] lg:gap-x-20 lg:gap-y-10">
+            <div className="lg:col-start-1 lg:row-start-1 lg:self-end">
+              <FaceMatchHeading />
+            </div>
+            <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+              <FaceMatchCamera onPhotoReady={handlePhotoReady} />
+            </div>
+            <div className="lg:col-start-1 lg:row-start-2">
+              <FaceMatchPhotoGuide />
             </div>
           </div>
         </section>

@@ -1,16 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import {
-  AlertCircle,
-  Camera,
-  LoaderCircle,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import SectionHeading from "@/components/custom-ui/SectionHeading";
 import FrameCard from "@/components/custom-ui/FrameCard";
 import {
   analyzeFaceMatch,
@@ -28,9 +19,12 @@ interface FaceMatchRecommendationsProps {
   onScanAnother: () => void;
 }
 
-function formatConfidence(confidence: number) {
-  return `${Math.round(confidence * 100)}%`;
+function toPercent(confidence: number) {
+  return Math.round(confidence * 100);
 }
+
+const textButton =
+  "inline-flex h-10 cursor-pointer items-center text-sm text-ink-secondary underline decoration-ink/20 underline-offset-4 transition-colors duration-150 hover:text-ink hover:decoration-ink";
 
 export default function FaceMatchRecommendations({
   photoFile,
@@ -135,150 +129,146 @@ export default function FaceMatchRecommendations({
 
   const activeShapeLabel =
     manualShape?.label ?? faceShape?.prediction?.label ?? null;
+  const activeShapeKey =
+    manualShape?.shape ?? (!isRetake ? faceShape?.prediction?.shape : undefined);
 
   const headingTitle = isLoading
-    ? "Menganalisis Wajah Anda..."
+    ? "Membaca proporsi wajahmu"
     : activeShapeLabel
-      ? `Rekomendasi Frame untuk Wajah ${activeShapeLabel}`
+      ? `Frame untuk wajah ${activeShapeLabel.toLowerCase()}`
       : isRetake
-        ? "Foto Perlu Diambil Ulang"
-        : "Rekomendasi Frame";
+        ? "Foto perlu diambil ulang"
+        : "Rekomendasi frame";
 
   const headingDescription = isLoading
-    ? "AI sedang mengenali proporsi wajah Anda dan mencocokkan frame terbaik dari katalog."
+    ? "Fotomu sedang dicocokkan dengan frame di katalog."
     : activeRecommendation?.explanation ??
       activeRecommendation?.reason ??
       faceShape?.message ??
-      (analyzeError ||
-        "Pilih bentuk wajah di samping untuk melihat rekomendasi frame yang sesuai.");
+      (analyzeError || "Pilih bentuk wajah untuk melihat frame yang sesuai.");
+
+  const candidates =
+    faceShape?.display === "top2" && faceShape.top2.length > 0
+      ? faceShape.top2.slice(0, 2)
+      : faceShape?.prediction && !isRetake
+        ? [faceShape.prediction]
+        : [];
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[272px_minmax(0,1fr)]">
-      <aside className="self-start rounded-2xl border border-border-light bg-white p-4 shadow-sm lg:sticky lg:top-28">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-surface-tint">
+    <div className="grid items-start gap-10 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-16">
+      <aside className="self-start lg:sticky lg:top-24">
+        <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-surface-raised">
           {!previewFailed ? (
             <Image
-              alt="Foto wajah yang dipilih"
+              alt="Foto wajah yang dianalisis"
               className="object-cover"
               fill
               onError={() => setPreviewFailed(true)}
-              sizes="272px"
+              sizes="320px"
               src={photoUrl}
               unoptimized
             />
           ) : (
-            <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
-              Pratinjau foto tidak didukung browser.
+            <div className="flex h-full items-center justify-center px-4 text-center text-[13px] text-subtle">
+              Pratinjau foto tidak didukung browser
             </div>
           )}
         </div>
 
-        <div className="mt-4">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-accent-amber">
+        <div className="mt-6">
+          <p className="text-[13px] leading-5 text-subtle">
             {manualShape
-              ? "Bentuk Wajah Pilihan"
+              ? "Bentuk wajah pilihanmu"
               : faceShape?.display === "top2"
-                ? "2 Kemungkinan Teratas"
-                : "Hasil Analisis AI"}
+                ? "Dua kemungkinan teratas"
+                : "Hasil Face Match"}
           </p>
 
           {isLoading ? (
-            <div className="mt-2 flex items-center gap-2 text-sm font-semibold text-primary-dark">
-              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-              Memproses foto...
-            </div>
+            <p className="mt-2 text-[15px] text-ink-secondary">Memproses foto</p>
           ) : manualShape ? (
-            <div className="mt-1">
-              <h2 className="font-serif text-2xl font-bold text-primary-dark">
-                {manualShape.label}
-              </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Menampilkan rekomendasi berdasarkan pilihan Anda.
-              </p>
-            </div>
-          ) : faceShape ? (
-            <>
-              {faceShape.display === "top2" && faceShape.top2.length > 0 ? (
-                <div className="mt-2 space-y-2">
-                  {faceShape.top2.slice(0, 2).map((candidate) => (
-                    <button
-                      className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-border-light bg-surface-tint px-3 py-2 text-left transition-colors hover:border-main"
-                      key={candidate.shape}
-                      onClick={() =>
-                        void handleSelectShape({
-                          shape: candidate.shape,
-                          label: candidate.label,
-                        })
-                      }
-                      type="button"
-                    >
-                      <span className="font-serif text-base font-bold text-primary-dark">
-                        {candidate.label}
-                      </span>
-                      <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-main">
-                        {formatConfidence(candidate.confidence)}
-                      </span>
-                    </button>
-                  ))}
-                  <p className="text-[11px] leading-4 text-muted-foreground">
-                    {faceShape.message}
-                  </p>
-                </div>
-              ) : faceShape.prediction && !isRetake ? (
-                <div className="mt-1">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h2 className="font-serif text-2xl font-bold text-primary-dark">
-                      {faceShape.prediction.label}
-                    </h2>
-                    <span className="rounded-full bg-surface-tint px-2.5 py-0.5 text-xs font-bold text-main">
-                      {formatConfidence(faceShape.prediction.confidence)}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-                    {faceShape.message}
-                  </p>
-                </div>
-              ) : (
-                <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
-                  <p className="font-semibold">Wajah belum terbaca jelas</p>
-                  <p className="mt-1">{faceShape.message}</p>
-                </div>
-              )}
+            <p className="mt-2 font-display text-[32px] leading-none text-ink">
+              {manualShape.label}
+            </p>
+          ) : candidates.length > 0 ? (
+            <dl className="mt-3 grid gap-4">
+              {candidates.map((candidate, index) => {
+                const percent = toPercent(candidate.confidence);
+                const isTop2 = faceShape?.display === "top2";
 
-              {faceShape.warnings.length > 0 && (
-                <ul className="mt-2.5 space-y-1 rounded-xl bg-amber-50/80 p-2.5 text-[11px] leading-4 text-amber-900">
-                  {faceShape.warnings.map((warning, index) => (
-                    <li key={index}>• {warning}</li>
-                  ))}
-                </ul>
-              )}
-            </>
+                return (
+                  <div key={candidate.shape}>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <dt
+                        className={
+                          index === 0
+                            ? "font-display text-[32px] leading-none text-ink"
+                            : "text-[15px] leading-6 text-ink-secondary"
+                        }
+                      >
+                        {isTop2 ? (
+                          <button
+                            className="cursor-pointer underline decoration-transparent underline-offset-4 transition-colors duration-150 hover:decoration-current"
+                            onClick={() =>
+                              void handleSelectShape({
+                                shape: candidate.shape,
+                                label: candidate.label,
+                              })
+                            }
+                            type="button"
+                          >
+                            {candidate.label}
+                          </button>
+                        ) : (
+                          candidate.label
+                        )}
+                      </dt>
+                      <dd className="text-[13px] tabular-nums text-subtle">{percent}%</dd>
+                    </div>
+                    <div className="mt-2 h-1 rounded-full bg-surface-raised">
+                      <div
+                        className={`h-1 rounded-full ${index === 0 ? "bg-main" : "bg-subtle/40"}`}
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </dl>
+          ) : faceShape ? (
+            <p className="mt-2 text-[15px] font-medium text-ink">Wajah belum terbaca jelas</p>
           ) : (
-            <div className="mt-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs leading-5 text-red-700">
-              {analyzeError}
-            </div>
+            <p className="mt-2 text-[15px] font-medium text-ink">Analisis belum berhasil</p>
+          )}
+
+          {!isLoading && !manualShape && faceShape?.message && (
+            <p className="mt-4 text-sm leading-[22px] text-ink-secondary">{faceShape.message}</p>
+          )}
+
+          {!isLoading && faceShape && faceShape.warnings.length > 0 && (
+            <ul className="mt-4 grid gap-1 border-l-2 border-accent-gold/60 pl-3 text-[13px] leading-5 text-ink-secondary">
+              {faceShape.warnings.map((warning, index) => (
+                <li key={index}>{warning}</li>
+              ))}
+            </ul>
           )}
         </div>
 
         {!isLoading && (
-          <div className="mt-4 border-t border-border-light pt-4">
-            <p className="text-[11px] font-semibold text-ink">
-              Atau pilih bentuk wajah sendiri:
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+          <fieldset className="mt-6 border-t border-border-light pt-5">
+            <legend className="sr-only">Pilih bentuk wajah sendiri</legend>
+            <p className="text-[13px] leading-5 text-subtle">Bukan bentuk ini? Pilih sendiri</p>
+            <div className="mt-3 grid grid-cols-5 gap-1 rounded-[10px] bg-surface-raised p-1">
               {shapeChoices.map((choice) => {
-                const isActive =
-                  manualShape?.shape === choice.shape ||
-                  (!manualShape &&
-                    !isRetake &&
-                    faceShape?.prediction?.shape === choice.shape);
+                const isActive = activeShapeKey === choice.shape;
 
                 return (
                   <button
-                    className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                    aria-pressed={isActive}
+                    className={`h-8 cursor-pointer rounded-md px-1 text-[13px] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
                       isActive
-                        ? "border-main bg-main text-white"
-                        : "border-border-light bg-page text-ink hover:border-main hover:text-main"
+                        ? "bg-surface text-ink shadow-[0_1px_2px_rgba(31,27,22,0.08)]"
+                        : "text-ink-secondary hover:text-ink"
                     }`}
                     disabled={isRecommending}
                     key={choice.shape}
@@ -291,172 +281,134 @@ export default function FaceMatchRecommendations({
               })}
             </div>
             {recommendError && (
-              <p className="mt-2 text-[11px] font-medium text-red-600">
+              <p className="mt-2 text-[13px] text-[#b42318]" role="alert">
                 {recommendError}
               </p>
             )}
-          </div>
+          </fieldset>
         )}
 
-        <button
-          className="mt-4 inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary/10 px-3 text-xs font-semibold text-primary-dark transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          onClick={onScanAnother}
-          type="button"
-        >
-          <Camera aria-hidden="true" className="size-4" />
-          Scan Ulang Foto Wajah
-        </button>
-
-        <p className="mt-3 flex items-start gap-2 text-[10px] leading-4 text-muted-foreground">
-          <ShieldCheck
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0 text-accent-amber"
-          />
-          Foto diproses sementara di memori dan tidak disimpan di server.
-        </p>
+        <div className="mt-5 flex flex-col items-start">
+          <button className={textButton} onClick={onScanAnother} type="button">
+            Ganti foto
+          </button>
+          <p className="text-[13px] leading-5 text-subtle">
+            Foto diproses sementara di memori dan tidak disimpan di server.
+          </p>
+        </div>
       </aside>
 
       <div className="min-w-0">
-        <SectionHeading
-          className="mb-4 lg:sticky lg:top-20 lg:z-40 lg:bg-surface-tint lg:py-3 lg:shadow-sm"
-          description={headingDescription}
-          descriptionClassName="w-full"
-          eyebrow="Rekomendasi Face Match"
-          id="face-match-recommendations-title"
-          title={headingTitle}
-          action={
-            !isLoading && !isRecommending && activeFrames.length > 0 ? (
-              <span className="text-xs text-muted-foreground">
-                Menampilkan {activeFrames.length} frame
-              </span>
-            ) : undefined
-          }
-        />
+        <div className="mb-8 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0">
+            <p className="text-[13px] leading-5 text-subtle">Rekomendasi Face Match</p>
+            <h1
+              className="mt-3 font-display text-[32px] font-normal leading-[1.1] tracking-[-0.01em] text-ink sm:text-[40px]"
+              id="face-match-recommendations-title"
+            >
+              {headingTitle}
+            </h1>
+            <p className="mt-3 max-w-[44rem] text-[15px] leading-6 text-ink-secondary">
+              {headingDescription}
+            </p>
+          </div>
+          {!isLoading && !isRecommending && activeFrames.length > 0 && (
+            <p className="shrink-0 text-[13px] tabular-nums text-subtle">
+              {activeFrames.length} frame
+            </p>
+          )}
+        </div>
 
         {isLoading || isRecommending ? (
-          <div className="space-y-6">
-            <div className="h-28 animate-pulse rounded-2xl border border-border-light bg-white p-5" />
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-              {Array.from({ length: 4 }, (_, index) => (
-                <div
-                  className="h-80 animate-pulse rounded-2xl border border-border-light bg-white p-4"
-                  key={index}
-                >
-                  <div className="aspect-[4/3] rounded-xl bg-surface-tint" />
-                  <div className="mt-4 h-4 w-3/4 rounded bg-border-light" />
-                  <div className="mt-2 h-3 w-full rounded bg-border-light" />
-                </div>
-              ))}
-            </div>
+          <div aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div
+                className="rounded-xl border border-border-light bg-surface p-2"
+                key={index}
+              >
+                <div className="aspect-[4/3] animate-pulse rounded-lg bg-surface-raised" />
+                <div className="mx-2 mt-4 h-4 w-3/4 rounded bg-surface-raised" />
+                <div className="mx-2 mb-4 mt-2 h-3 w-1/2 rounded bg-surface-raised" />
+              </div>
+            ))}
           </div>
         ) : analyzeError && !manualRecommendation ? (
-          <div className="rounded-3xl border border-border-light bg-white p-8 text-center shadow-sm">
-            <AlertCircle
-              aria-hidden="true"
-              className="mx-auto size-10 text-accent-amber"
-            />
-            <h3 className="mt-3 font-serif text-xl font-bold text-ink">
-              Analisis Foto Belum Berhasil
-            </h3>
-            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+          <div className="rounded-xl border border-border-light bg-surface px-6 py-10">
+            <p className="text-[15px] font-medium text-ink">Analisis foto belum berhasil</p>
+            <p className="mt-1 max-w-md text-sm leading-[22px] text-ink-secondary">
               {analyzeError}
             </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <div className="mt-5 flex flex-wrap items-center gap-4">
               <button
-                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-main px-4 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
+                className="inline-flex h-10 cursor-pointer items-center rounded-[10px] bg-main px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-primary-hover"
                 onClick={retryAnalysis}
                 type="button"
               >
-                <RefreshCw aria-hidden="true" className="size-4" />
-                Coba Analisis Lagi
+                Coba analisis lagi
               </button>
-              <button
-                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-border-light bg-page px-4 text-xs font-semibold text-ink transition-colors hover:border-main"
-                onClick={onScanAnother}
-                type="button"
-              >
-                <Camera aria-hidden="true" className="size-4" />
-                Ganti Foto
+              <button className={textButton} onClick={onScanAnother} type="button">
+                Ganti foto
               </button>
             </div>
           </div>
         ) : (
-          <div className="space-y-6">
-            {activeRecommendation && (
-              <div className="rounded-2xl border border-border-light bg-white p-5 shadow-sm">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-2">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-main">
-                      <Sparkles aria-hidden="true" className="size-4 text-accent-gold" />
-                      Gaya Frame yang Direkomendasikan
+          <div className="grid gap-8">
+            {activeRecommendation &&
+              (activeRecommendation.styles.length > 0 ||
+                activeRecommendation.avoidStyles.length > 0) && (
+                <dl className="grid gap-x-10 gap-y-4 border-y border-border-light py-5 sm:grid-cols-2">
+                  {activeRecommendation.styles.length > 0 && (
+                    <div>
+                      <dt className="text-[13px] leading-5 text-subtle">Gaya yang cocok</dt>
+                      <dd className="mt-1 text-[15px] leading-6 text-ink">
+                        {activeRecommendation.styles.map((item) => item.name).join(", ")}
+                      </dd>
                     </div>
-                    {activeRecommendation.explanation &&
-                      activeRecommendation.reason !==
-                        activeRecommendation.explanation && (
-                        <p className="text-xs leading-5 text-muted-foreground">
-                          {activeRecommendation.reason}
-                        </p>
-                      )}
-                  </div>
-
-                  {activeRecommendation.explanationSource && (
-                    <span className="rounded-full bg-surface-tint px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-main">
-                      Penjelasan: {activeRecommendation.explanationSource}
-                    </span>
                   )}
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {activeRecommendation.styles.map((item) => (
-                    <span
-                      className="inline-flex items-center gap-1.5 rounded-full border border-main/20 bg-surface-tint px-3 py-1 text-xs font-semibold text-main"
-                      key={item.style}
-                    >
-                      {item.name}
-                    </span>
-                  ))}
-                  {activeRecommendation.avoidStyles.map((item) => (
-                    <span
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border-light bg-page px-3 py-1 text-xs text-muted-foreground line-through"
-                      key={item.style}
-                      title="Gaya yang sebaiknya dihindari"
-                    >
-                      {item.name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+                  {activeRecommendation.avoidStyles.length > 0 && (
+                    <div>
+                      <dt className="text-[13px] leading-5 text-subtle">Sebaiknya dihindari</dt>
+                      <dd className="mt-1 text-[15px] leading-6 text-ink-secondary">
+                        {activeRecommendation.avoidStyles.map((item) => item.name).join(", ")}
+                      </dd>
+                    </div>
+                  )}
+                  {activeRecommendation.explanation &&
+                    activeRecommendation.reason !== activeRecommendation.explanation && (
+                      <p className="text-sm leading-[22px] text-ink-secondary sm:col-span-2">
+                        {activeRecommendation.reason}
+                      </p>
+                    )}
+                </dl>
+              )}
 
             {activeFrames.length > 0 ? (
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {activeFrames.map((frame) => (
-                  <div className="flex flex-col gap-2" key={frame.id}>
+                  <div className="flex flex-col" key={frame.id}>
                     <FrameCard frame={frame} />
-                    <div className="flex items-center justify-between px-1 text-[11px] text-muted-foreground">
+                    <p className="mt-2 flex justify-between px-1 text-xs tabular-nums text-subtle">
                       <span>
                         {frame.match.matchedStyle
-                          ? "Gaya cocok untuk wajah Anda"
+                          ? "Gayanya cocok untuk wajahmu"
                           : "Sesuai bentuk wajah"}
                       </span>
-                      <span className="font-mono font-semibold text-main">
-                        Skor {frame.match.score}
-                      </span>
-                    </div>
+                      <span>Skor {frame.match.score}</span>
+                    </p>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="rounded-3xl border border-border-light bg-white p-8 text-center shadow-sm">
-                <p className="font-serif text-xl font-bold text-ink">
+              <div className="rounded-xl border border-border-light bg-surface px-6 py-10">
+                <p className="text-[15px] font-medium text-ink">
                   {isRetake
-                    ? "Silakan ambil ulang foto atau pilih bentuk wajah"
+                    ? "Ambil ulang foto atau pilih bentuk wajah sendiri"
                     : "Belum ada frame yang cocok di katalog"}
                 </p>
-                <p className="mt-2 text-sm text-muted-foreground">
+                <p className="mt-1 max-w-md text-sm leading-[22px] text-ink-secondary">
                   {isRetake
-                    ? "Pastikan wajah terlihat jelas menghadap depan, pencahayaan merata, dan lepas kacamata."
-                    : "Anda bisa mencoba memilih bentuk wajah lain di panel sebelah kiri."}
+                    ? "Pastikan wajah menghadap depan, cahaya merata, dan kacamata dilepas."
+                    : "Coba pilih bentuk wajah lain di panel kiri."}
                 </p>
               </div>
             )}

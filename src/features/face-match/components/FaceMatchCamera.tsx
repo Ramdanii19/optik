@@ -1,59 +1,84 @@
 "use client";
 
-import { Camera, LoaderCircle, RotateCw } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type DragEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  FACE_PHOTO_ACCEPT,
+  validateFacePhoto,
+} from "@/features/face-match/components/FaceMatchPhotoUploader";
 
 interface FaceMatchCameraProps {
   onPhotoReady: (file: File) => void;
 }
 
+type CameraState = "idle" | "starting" | "live" | "error";
+
 function getCameraErrorMessage(error: unknown) {
   if (error instanceof DOMException) {
     if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
-      return "Izin kamera belum diberikan. Izinkan akses kamera, lalu coba lagi.";
+      return "Izin kamera ditolak. Izinkan kamera lewat ikon di address bar browser, lalu coba lagi, atau unggah foto saja.";
     }
 
     if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError") {
-      return "Kamera tidak ditemukan pada perangkat ini.";
+      return "Perangkat ini tidak punya kamera yang bisa dipakai. Unggah foto saja.";
     }
 
     if (error.name === "NotReadableError" || error.name === "TrackStartError") {
-      return "Kamera sedang digunakan aplikasi lain. Tutup aplikasi tersebut, lalu coba lagi.";
+      return "Kamera sedang dipakai aplikasi lain. Tutup aplikasinya, lalu coba lagi.";
     }
   }
 
   if (error instanceof Error && error.message === "CAMERA_UNAVAILABLE") {
-    return "Browser ini tidak mendukung akses kamera. Silakan unggah foto.";
+    return "Browser ini tidak mendukung kamera. Unggah foto saja.";
   }
 
-  return "Kamera tidak dapat diaktifkan. Pastikan browser mengizinkan akses kamera.";
+  return "Kamera tidak bisa dinyalakan. Coba lagi atau unggah foto.";
 }
 
-export default function FaceMatchCamera({
-  onPhotoReady,
-}: FaceMatchCameraProps) {
+const buttonPrimary =
+  "inline-flex h-11 items-center justify-center rounded-[10px] bg-main px-5 text-[15px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-[background-color,transform] duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-main active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+const buttonSecondary =
+  "inline-flex h-11 items-center justify-center rounded-[10px] border border-border-light bg-surface px-5 text-[15px] text-ink transition-[background-color,transform] duration-150 hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-main active:scale-[0.98]";
+
+export default function FaceMatchCamera({ onPhotoReady }: FaceMatchCameraProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const requestIdRef = useRef(0);
+  const [cameraState, setCameraState] = useState<CameraState>("idle");
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
-  const [isStarting, setIsStarting] = useState(true);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const stopCamera = useCallback(() => {
+    requestIdRef.current += 1;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    setCameraStream(null);
+  }, []);
 
   const startCamera = useCallback(async () => {
     const requestId = ++requestIdRef.current;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
+    setCameraError(null);
+    setCameraState("starting");
 
     try {
-      const stream = await Promise.resolve().then(() => {
-        if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error("CAMERA_UNAVAILABLE");
-        }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("CAMERA_UNAVAILABLE");
+      }
 
-        return navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: "user" },
-        });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: "user" },
       });
 
       if (requestId !== requestIdRef.current) {
@@ -63,26 +88,15 @@ export default function FaceMatchCamera({
 
       streamRef.current = stream;
       setCameraStream(stream);
-      setIsStarting(false);
+      setCameraState("live");
     } catch (error) {
       if (requestId !== requestIdRef.current) return;
       setCameraError(getCameraErrorMessage(error));
-      setIsStarting(false);
+      setCameraState("error");
     }
   }, []);
 
-  useEffect(() => {
-    const startupId = window.setTimeout(() => {
-      void startCamera();
-    }, 0);
-
-    return () => {
-      window.clearTimeout(startupId);
-      requestIdRef.current += 1;
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    };
-  }, [startCamera]);
+  useEffect(() => stopCamera, [stopCamera]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -90,24 +104,44 @@ export default function FaceMatchCamera({
 
     video.srcObject = cameraStream;
     void video.play().catch(() => {
-      setCameraError("Pratinjau kamera tidak dapat dimulai. Coba aktifkan kembali.");
+      setCameraError("Pratinjau kamera tidak bisa dimulai. Coba lagi.");
+      setCameraState("error");
     });
   }, [cameraStream]);
+
+  function selectFile(file: File | undefined) {
+    if (!file) return;
+    const error = validateFacePhoto(file);
+    setFileError(error);
+    if (error) return;
+    stopCamera();
+    onPhotoReady(file);
+  }
+
+  function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
+    selectFile(event.currentTarget.files?.[0]);
+    event.currentTarget.value = "";
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDragging(false);
+    selectFile(event.dataTransfer.files[0]);
+  }
 
   function capturePhoto() {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
-      setCameraError("Kamera belum siap. Tunggu sebentar, lalu coba lagi.");
+      setFileError("Kamera belum siap. Tunggu sebentar, lalu ambil lagi.");
       return;
     }
 
     const canvas = document.createElement("canvas");
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-
     const context = canvas.getContext("2d");
     if (!context) {
-      setCameraError("Foto tidak dapat diambil. Silakan coba kembali.");
+      setFileError("Foto tidak bisa diambil. Coba lagi.");
       return;
     }
 
@@ -117,99 +151,156 @@ export default function FaceMatchCamera({
     canvas.toBlob(
       (blob) => {
         if (!blob) {
-          setCameraError("Foto tidak dapat disimpan. Silakan coba kembali.");
+          setFileError("Foto tidak bisa disimpan. Coba lagi.");
           return;
         }
-
-        onPhotoReady(
-          new File([blob], "face-match-camera.jpg", { type: "image/jpeg" }),
-        );
+        stopCamera();
+        onPhotoReady(new File([blob], "face-match-camera.jpg", { type: "image/jpeg" }));
       },
       "image/jpeg",
       0.92,
     );
   }
 
-  function retryCamera() {
-    setIsStarting(true);
-    setCameraError(null);
-    void startCamera();
-  }
+  const isLive = cameraState === "live" && cameraStream !== null;
 
   return (
-    <div className="flex flex-col items-center">
-      <div className="relative aspect-[0.82] w-full max-w-[390px] overflow-hidden rounded-[26px] border border-white/15 bg-primary-dark shadow-2xl shadow-black/25 md:aspect-square">
-        {cameraStream ? (
+    <div className="w-full">
+      <input
+        accept={FACE_PHOTO_ACCEPT}
+        aria-label="Pilih foto wajah"
+        className="sr-only"
+        onChange={handleInputChange}
+        ref={fileInputRef}
+        tabIndex={-1}
+        type="file"
+      />
+
+      <div
+        className={`relative aspect-[4/5] w-full overflow-hidden rounded-[20px] border transition-colors duration-150 ${
+          isDragging ? "border-main bg-surface-tint" : "border-border-light bg-surface-raised"
+        }`}
+        onDragLeave={() => setIsDragging(false)}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setIsDragging(true);
+        }}
+        onDrop={handleDrop}
+      >
+        {isLive && (
           <video
-            aria-label="Pratinjau kamera wajah"
+            aria-label="Pratinjau kamera"
             autoPlay
             className="absolute inset-0 size-full object-cover [transform:scaleX(-1)]"
             muted
             playsInline
             ref={videoRef}
           />
+        )}
+
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 size-full"
+          preserveAspectRatio="none"
+          viewBox="0 0 100 125"
+        >
+          {isLive && (
+            <path
+              d="M0 0H100V125H0Z M50 18a29 39 0 1 0 0.001 0Z"
+              fill="rgba(31,27,22,0.42)"
+              fillRule="evenodd"
+            />
+          )}
+          <ellipse
+            cx="50"
+            cy="57"
+            fill="none"
+            rx="29"
+            ry="39"
+            stroke={isLive ? "rgba(255,255,255,0.9)" : "rgba(31,27,22,0.28)"}
+            strokeWidth="0.4"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+
+        {isLive ? (
+          <p className="absolute inset-x-0 bottom-5 text-center text-sm text-white">
+            Posisikan wajah di dalam oval
+          </p>
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-primary-dark px-5 text-center text-white">
-            {isStarting ? (
-              <LoaderCircle
-                aria-hidden="true"
-                className="mb-3 size-8 animate-spin text-accent-gold"
-              />
-            ) : (
-              <Camera aria-hidden="true" className="mb-3 size-8 text-accent-gold" />
-            )}
-            <p className="text-sm font-semibold">
-              {isStarting ? "Mengaktifkan kamera..." : "Kamera belum aktif"}
-            </p>
-            {cameraError && (
+          <div className="absolute inset-x-0 bottom-0 px-6 pb-6 text-center sm:px-10 sm:pb-8">
+            {cameraState === "starting" ? (
               <>
-                <p className="mt-2 max-w-[260px] text-xs leading-5 text-white/75">
+                <p className="text-[15px] font-medium text-ink">Menunggu izin kamera</p>
+                <p className="mt-1 text-sm leading-[22px] text-ink-secondary">
+                  Pilih Izinkan di jendela yang muncul dari browser.
+                </p>
+              </>
+            ) : cameraState === "error" ? (
+              <>
+                <p className="text-[15px] font-medium text-ink">Kamera tidak bisa dipakai</p>
+                <p className="mx-auto mt-1 max-w-[22rem] text-sm leading-[22px] text-ink-secondary">
                   {cameraError}
                 </p>
-                {!isStarting && (
-                  <button
-                    className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-bold text-primary-dark transition-colors hover:bg-primary-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                    onClick={retryCamera}
-                    type="button"
-                  >
-                    <RotateCw aria-hidden="true" className="size-3.5" />
-                    Coba Lagi
-                  </button>
-                )}
+              </>
+            ) : (
+              <>
+                <p className="text-[15px] font-medium text-ink">Foto wajah dari depan</p>
+                <p className="mx-auto mt-1 max-w-[22rem] text-sm leading-[22px] text-ink-secondary">
+                  Nyalakan kamera, browser akan meminta izin dulu. Atau tarik foto ke
+                  kotak ini.
+                </p>
               </>
             )}
           </div>
         )}
+      </div>
 
-        {cameraStream && (
-          <>
-            <div className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/10 bg-primary-dark/75 px-3 py-1.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-primary-mint" />
-              Kamera aktif
-            </div>
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-1/2 h-[62%] w-[62%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-2 border-dashed border-white/75 shadow-[0_0_0_999px_rgba(7,45,44,0.12)]"
-            >
-              <span className="absolute left-1/2 top-0 h-full -translate-x-1/2 border-l border-white/25" />
-              <span className="absolute left-0 top-1/2 w-full -translate-y-1/2 border-t border-white/25" />
-            </div>
-            <span className="absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary-dark/80 px-3 py-1.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-              Posisikan wajah di dalam oval
-            </span>
-          </>
+      <div className="mt-4 flex flex-wrap gap-3">
+        {isLive ? (
+          <button className={buttonPrimary} onClick={capturePhoto} type="button">
+            Ambil foto
+          </button>
+        ) : (
+          <button
+            className={buttonPrimary}
+            disabled={cameraState === "starting"}
+            onClick={() => void startCamera()}
+            type="button"
+          >
+            {cameraState === "error" ? "Coba nyalakan lagi" : "Nyalakan kamera"}
+          </button>
+        )}
+        <button
+          className={buttonSecondary}
+          onClick={() => fileInputRef.current?.click()}
+          type="button"
+        >
+          Unggah foto
+        </button>
+        {isLive && (
+          <button
+            className="inline-flex h-11 items-center px-2 text-[15px] text-ink-secondary underline decoration-ink/20 underline-offset-4 transition-colors duration-150 hover:text-ink hover:decoration-ink"
+            onClick={() => {
+              stopCamera();
+              setCameraState("idle");
+            }}
+            type="button"
+          >
+            Matikan kamera
+          </button>
         )}
       </div>
 
-      <button
-        aria-label="Ambil foto"
-        className="mt-1 flex size-14 items-center justify-center rounded-full border-[3px] border-accent-gold bg-white p-1.5 shadow-lg transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
-        disabled={!cameraStream || isStarting}
-        onClick={capturePhoto}
-        type="button"
-      >
-        <span className="size-full rounded-full border border-primary-dark/10 bg-white" />
-      </button>
+      <p className="mt-3 text-[13px] leading-5 text-subtle">
+        JPG, PNG, atau WEBP, maksimal 8 MB
+      </p>
+
+      {fileError && (
+        <p className="mt-3 text-sm leading-[22px] text-[#b42318]" role="alert">
+          {fileError}
+        </p>
+      )}
     </div>
   );
 }
