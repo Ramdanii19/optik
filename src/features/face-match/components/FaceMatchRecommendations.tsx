@@ -321,7 +321,7 @@ export default function FaceMatchRecommendations({
           className="mb-4 lg:sticky lg:top-20 lg:z-40 lg:bg-surface-tint lg:py-3 lg:shadow-sm"
           description={headingDescription}
           descriptionClassName="w-full"
-          eyebrow="REKOMENDASI AI FACE MATCH"
+          eyebrow="Rekomendasi Face Match"
           id="face-match-recommendations-title"
           title={headingTitle}
           action={

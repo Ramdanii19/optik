@@ -16,25 +16,6 @@ import {
   type ReviewSummary,
 } from "@/features/reviews/services/reviewService";
 
-function getCardOffset(track: HTMLDivElement, card: Element) {
-  return (
-    track.scrollLeft +
-    card.getBoundingClientRect().left -
-    track.getBoundingClientRect().left
-  );
-}
-
-function getLoopDistance(track: HTMLDivElement, itemCount: number) {
-  const firstCard = track.children.item(0);
-  const firstDuplicate = track.children.item(itemCount);
-
-  if (!firstCard || !firstDuplicate) {
-    return 0;
-  }
-
-  return getCardOffset(track, firstDuplicate) - getCardOffset(track, firstCard);
-}
-
 export default function TestimonialsSection() {
   const trackRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
@@ -42,7 +23,6 @@ export default function TestimonialsSection() {
     startX: number;
     startScrollLeft: number;
   } | null>(null);
-  const [isPaused, setIsPaused] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [reviews, setReviews] = useState<ApiReview[]>([]);
   const [summary, setSummary] = useState<ReviewSummary | null>(null);
@@ -119,60 +99,11 @@ export default function TestimonialsSection() {
     setIsDragging(false);
   };
 
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const updateMotionPreference = (
-      event: MediaQueryList | MediaQueryListEvent
-    ) => setIsPaused(event.matches);
-
-    updateMotionPreference(mediaQuery);
-    mediaQuery.addEventListener("change", updateMotionPreference);
-
-    return () => mediaQuery.removeEventListener("change", updateMotionPreference);
-  }, []);
-
-  const shouldLoop = reviews.length >= 2;
-
-  useEffect(() => {
-    if (isPaused || isDragging || !shouldLoop) {
-      return;
-    }
-
-    const track = trackRef.current;
-
-    if (!track) {
-      return;
-    }
-
-    let animationFrameId = 0;
-    let previousTime = 0;
-
-    const animate = (time: number) => {
-      if (previousTime > 0) {
-        const loopDistance = getLoopDistance(track, reviews.length);
-
-        if (loopDistance > 0) {
-          const current = track.scrollLeft % loopDistance;
-          track.scrollLeft =
-            (current + (time - previousTime) * 0.024) % loopDistance;
-        }
-      }
-
-      previousTime = time;
-      animationFrameId = window.requestAnimationFrame(animate);
-    };
-
-    animationFrameId = window.requestAnimationFrame(animate);
-
-    return () => window.cancelAnimationFrame(animationFrameId);
-  }, [isDragging, isPaused, reviews.length, shouldLoop]);
-
   const averageRating =
     summary?.average !== null && summary?.average !== undefined
       ? summary.average.toFixed(1)
       : "—";
   const totalCount = summary?.count ?? reviews.length;
-  const displayReviews = shouldLoop ? [...reviews, ...reviews] : reviews;
 
   function retryLoading() {
     setIsLoading(true);
@@ -183,16 +114,16 @@ export default function TestimonialsSection() {
   return (
     <section
       aria-labelledby="testimonials-heading"
-      className="bg-page px-5 py-16 sm:px-8 sm:py-20 lg:px-10 lg:py-24"
+      className="border-t border-border-light bg-page px-5 py-20 sm:px-8 lg:px-10 lg:py-24"
       id="testimonials"
     >
+      <div className="mx-auto max-w-[1440px]">
       <SectionHeading
         id="testimonials-heading"
-        eyebrow="TESTIMONI"
-        title="Cerita Pengguna Kacamata"
-        className="mb-8 items-start gap-6 text-left md:flex-col md:items-start lg:mb-10 lg:flex-row lg:items-end lg:justify-between"
+        eyebrow="Ulasan pelanggan"
+        title="Cerita pengguna kacamata"
         action={
-          <div className="flex w-fit items-center gap-3 rounded-2xl border border-border-light bg-white px-4 py-3 shadow-sm">
+          <div className="flex w-fit items-center gap-3">
             <RatingStars
               label={
                 summary?.average !== null && summary?.average !== undefined
@@ -202,10 +133,10 @@ export default function TestimonialsSection() {
               rating={summary?.average ?? 0}
             />
             <div className="border-l border-border-light pl-3">
-              <p className="text-sm font-bold text-ink">
-                {isLoading ? "Memuat..." : `${averageRating} / 5.0`}
+              <p className="text-[15px] font-medium tabular-nums text-ink">
+                {isLoading ? "Memuat" : `${averageRating} dari 5`}
               </p>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs text-subtle">
                 {isLoading
                   ? "Mengambil data ulasan"
                   : totalCount > 0
@@ -221,7 +152,7 @@ export default function TestimonialsSection() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }, (_, index) => (
             <div
-              className="h-[260px] animate-pulse rounded-3xl border border-border-light bg-white/80 p-6"
+              className="h-[260px] rounded-2xl border border-border-light bg-surface p-6"
               key={index}
             >
               <div className="h-4 w-28 rounded bg-border-light" />
@@ -241,34 +172,30 @@ export default function TestimonialsSection() {
           ))}
         </div>
       ) : loadError ? (
-        <div className="rounded-3xl border border-border-light bg-white px-6 py-10 text-center">
-          <p className="text-sm font-semibold text-ink">{loadError}</p>
+        <div className="rounded-2xl border border-border-light bg-surface px-6 py-10 text-center">
+          <p className="text-[15px] text-ink">{loadError}</p>
           <button
-            className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full bg-main px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
+            className="mt-4 inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border-light bg-surface-raised px-4 text-sm text-ink transition-colors duration-150 hover:bg-surface-subtle"
             onClick={retryLoading}
             type="button"
           >
-            <RefreshCw aria-hidden="true" className="size-3.5" />
-            Muat Ulang Ulasan
+            <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            Muat ulang ulasan
           </button>
         </div>
       ) : reviews.length === 0 ? (
-        <div className="rounded-3xl border border-border-light bg-white px-6 py-10 text-center">
-          <p className="text-sm font-semibold text-ink">
-            Belum ada ulasan pelanggan.
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Jadilah yang pertama membagikan pengalaman Anda!
+        <div className="rounded-2xl border border-border-light bg-surface px-6 py-10 text-center">
+          <p className="text-[15px] text-ink">Belum ada ulasan pelanggan</p>
+          <p className="mt-1 text-sm text-ink-secondary">
+            Ulasan pertama akan tampil di sini setelah pesanan selesai.
           </p>
         </div>
       ) : (
         <div
           aria-label="Carousel testimoni pelanggan"
           aria-live="off"
-          className={`flex gap-4 overflow-x-auto overscroll-x-contain pb-4 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
-            isDragging
-              ? "cursor-grabbing select-none scroll-auto"
-              : "cursor-grab scroll-auto"
+          className={`flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-4 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+            isDragging ? "cursor-grabbing select-none snap-none" : "cursor-grab"
           }`}
           id="testimonials-carousel"
           onPointerCancel={handlePointerEnd}
@@ -278,97 +205,59 @@ export default function TestimonialsSection() {
           ref={trackRef}
           role="region"
         >
-          {displayReviews.map((review, index) => {
-            const reviewIndex = index % reviews.length;
-            const isDuplicate = shouldLoop && index >= reviews.length;
-            const isDarkCard = reviewIndex % 2 === 0;
+          {reviews.map((review, index) => (
+            <article
+              aria-label={`Ulasan ${index + 1} dari ${reviews.length}`}
+              className="flex min-h-[248px] basis-[84%] shrink-0 snap-start flex-col rounded-2xl border border-border-light bg-surface p-6 sm:basis-[calc(50%-0.5rem)] lg:basis-[calc((100%-2rem)/3)]"
+              key={review.id}
+              role="group"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <RatingStars rating={review.rating} />
+                <span className="inline-flex items-center gap-1.5 text-xs text-subtle">
+                  <BadgeCheck aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                  Terverifikasi
+                </span>
+              </div>
 
-            return (
-              <article
-                aria-hidden={isDuplicate}
-                aria-label={`Ulasan ${reviewIndex + 1} dari ${reviews.length}`}
-                className={`flex min-h-[260px] basis-[84%] shrink-0 flex-col rounded-3xl border p-5 shadow-sm transition-shadow hover:shadow-lg sm:basis-[calc(50%-0.5rem)] sm:p-6 lg:basis-[calc((100%-2rem)/3)] ${
-                  isDarkCard
-                    ? "border-primary-mint/20 bg-gradient-to-br from-primary-dark via-main to-primary-light text-white"
-                    : "border-border-light bg-white text-ink"
-                }`}
-                key={`${review.id}-${index}`}
-                role="group"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <RatingStars rating={review.rating} />
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                      isDarkCard
-                        ? "bg-white/10 text-primary-mint"
-                        : "bg-surface-tint text-main"
-                    }`}
-                  >
-                    <BadgeCheck aria-hidden="true" className="size-3" />
-                    Terverifikasi
+              <blockquote className="mt-4 text-[15px] leading-6 text-ink">
+                “{review.quote}”
+              </blockquote>
+
+              <div className="mt-auto flex items-center justify-between gap-3 border-t border-border-light pt-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-raised text-xs font-medium text-ink-secondary">
+                    {review.initials}
                   </span>
-                </div>
-
-                <blockquote
-                  className={`mt-4 text-sm italic leading-6 ${
-                    isDarkCard ? "text-white/90" : "text-muted-foreground"
-                  }`}
-                >
-                  “{review.quote}”
-                </blockquote>
-
-                <div
-                  className={`mt-auto flex items-center justify-between gap-3 border-t pt-4 ${
-                    isDarkCard ? "border-white/15" : "border-border-light"
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      className={`flex size-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                        isDarkCard
-                          ? "border border-white/15 bg-white/10 text-primary-mint"
-                          : "border border-accent-gold/15 bg-accent-gold/10 text-accent-amber"
-                      }`}
-                    >
-                      {review.initials}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold">{review.name}</p>
-                      <p
-                        className={`mt-0.5 text-[10px] ${
-                          isDarkCard ? "text-white/65" : "text-muted-foreground"
-                        }`}
-                      >
-                        {review.city || review.createdAt}
-                      </p>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink">{review.name}</p>
+                    <p className="text-xs text-subtle">
+                      {review.city || review.createdAt}
+                    </p>
                   </div>
-                  <span
-                    className={`max-w-[45%] rounded-lg px-2 py-1 text-right text-[10px] font-semibold leading-4 ${
-                      isDarkCard
-                        ? "border border-white/15 bg-white/10 text-white/85"
-                        : "border border-accent-gold/15 bg-accent-gold/5 text-accent-amber"
-                    }`}
-                  >
-                    {review.product}
-                  </span>
                 </div>
-              </article>
-            );
-          })}
+                <span className="max-w-[45%] truncate text-right text-xs text-subtle">
+                  {review.product}
+                </span>
+              </div>
+            </article>
+          ))}
         </div>
       )}
 
-      <div className="mt-5 flex justify-center">
+      <div className="mt-6">
         <Link
-          className="inline-flex min-h-10 items-center gap-2 rounded-full bg-accent-gold/70 px-5 text-xs font-semibold text-primary-dark shadow-sm transition-colors hover:bg-accent-gold sm:text-sm"
+          className="group inline-flex items-center gap-2 text-[15px] text-main transition-colors duration-150 hover:text-primary-hover"
           href="/ulasan"
         >
-          {totalCount > 0
-            ? `Lihat Semua Ulasan (${totalCount})`
-            : "Lihat Semua Ulasan"}
-          <ArrowRight aria-hidden="true" className="size-4" />
+          {totalCount > 0 ? `Lihat semua ${totalCount} ulasan` : "Lihat semua ulasan"}
+          <ArrowRight
+            aria-hidden="true"
+            className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
+            strokeWidth={1.5}
+          />
         </Link>
+      </div>
       </div>
     </section>
   );

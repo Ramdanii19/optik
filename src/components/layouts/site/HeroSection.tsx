@@ -1,98 +1,59 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  Camera,
-  MessageCircle,
-  ScanFace,
-  UsersRound,
-} from "lucide-react";
-
-const socialItems = [
-  { label: "Facebook", icon: UsersRound },
-  { label: "Instagram", icon: Camera },
-  { label: "LinkedIn", icon: null },
-  { label: "WhatsApp", icon: MessageCircle },
-];
+import { ArrowRight, MapPin } from "lucide-react";
 
 export default function HeroSection() {
   return (
     <section
       id="home"
-      className="relative isolate min-h-svh scroll-mt-24 overflow-hidden bg-cover bg-center text-white"
+      className="relative isolate flex min-h-svh scroll-mt-24 flex-col overflow-hidden bg-primary-dark bg-cover bg-center text-white"
       style={{
         backgroundImage:
-          "linear-gradient(90deg, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.3) 58%, rgba(0, 0, 0, 0.4) 100%), linear-gradient(0deg, rgba(0, 0, 0, 0.56), transparent 48%), url('/image/optik-hero-background.webp')",
+          "linear-gradient(90deg, rgba(12, 10, 8, 0.78) 0%, rgba(12, 10, 8, 0.5) 46%, rgba(12, 10, 8, 0.08) 72%), linear-gradient(0deg, rgba(12, 10, 8, 0.6) 0%, rgba(12, 10, 8, 0) 32%), url('/image/optik-hero-background.webp')",
       }}
     >
-      <span
+      <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-[42%] z-0 -translate-y-1/2 select-none whitespace-nowrap text-center font-serif text-[clamp(4rem,14vw,12rem)] tracking-[0.04em] text-transparent"
-        style={{ WebkitTextStroke: "1px rgba(255, 255, 255, 0.2)" }}
-      >
-        OPTIK ABC
-      </span>
-
-      <div className="relative z-10 flex min-h-svh w-full items-center px-5 pb-40 pt-28 sm:px-8 lg:px-10">
-        <div className="w-full">
-          <h1 className="text-center font-sans text-3xl font-black uppercase leading-[0.98] tracking-tight sm:text-5xl md:text-left lg:text-6xl">
-            <span className="block">Kenali bentuk wajahmu,</span>
-            <span className="block">temukan frame-nya</span>
+        className="pointer-events-none absolute inset-0 -z-10 bg-[rgba(12,10,8,0.5)] lg:hidden"
+      />
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 items-center px-5 pb-32 pt-32 sm:px-8 lg:px-10 lg:pb-40">
+        <div className="max-w-[46rem] motion-safe:animate-[hero-rise_480ms_var(--ease-out-soft)_both]">
+          <h1 className="font-display text-[40px] font-normal leading-[1.06] tracking-[-0.02em] sm:text-[56px] lg:text-[68px] lg:tracking-[-0.03em]">
+            Kenali bentuk wajahmu, temukan frame-nya
           </h1>
-          <p className="mt-6 text-center text-sm leading-6 text-white/90 sm:text-base sm:leading-7 md:text-left">
-            Tak perlu bingung memilih dari puluhan model. Foto wajahmu
-            menunjukkan
-            <br className="hidden lg:block" /> bentuk yang cocok, dan kami
-            merekomendasikan frame yang paling flattering.
+          <p className="mt-6 max-w-[36rem] text-[17px] leading-7 text-white/80 sm:text-[19px] sm:leading-[30px]">
+            Satu foto wajah cukup untuk tahu bentuknya. Dari situ kami pilihkan
+            frame yang pas dari katalog Optik ABC, lalu lensanya dirakit sesuai
+            resepmu.
           </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3 md:justify-start">
+          <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
             <Link
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-gold px-4 text-xs font-semibold text-primary-dark transition-colors hover:bg-white sm:h-12 sm:px-6 sm:text-sm"
+              className="inline-flex h-12 items-center rounded-[10px] bg-page px-5 text-[15px] font-medium text-ink transition-[background-color,transform] duration-150 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.98]"
               href="/face-match"
             >
-              <ScanFace aria-hidden="true" className="size-3.5 sm:size-4" />
-              Face Match
+              Coba Face Match
             </Link>
             <Link
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-semibold text-white transition-colors hover:bg-white/20 sm:h-12 sm:px-6 sm:text-sm"
+              className="group inline-flex h-12 items-center gap-2 text-[15px] text-white/85 transition-colors duration-150 hover:text-white"
               href="/katalog"
             >
-              Explore Frame
-              <ArrowRight aria-hidden="true" className="size-3.5 sm:size-4" />
+              Lihat katalog frame
+              <ArrowRight
+                aria-hidden="true"
+                className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                strokeWidth={1.5}
+              />
             </Link>
           </div>
         </div>
       </div>
 
-      <div className="absolute inset-x-5 bottom-6 z-10 border-t border-white/20 pt-5 sm:inset-x-8 lg:inset-x-6">
-        <div className="text-center md:ml-auto md:text-right">
-          <p className="text-xs leading-5 text-white/75 sm:text-sm">
-            Layanan perakitan lensa presisi, bingkai kurasi desainer, dan
-            jaminan
-            <br className="hidden sm:block" /> kenyamanan penglihatan di ujung
-            jari Anda.
+      <div className="mx-auto w-full max-w-[1440px] px-5 pb-6 sm:px-8 lg:px-10">
+        <div className="flex flex-col gap-2 border-t border-white/15 pt-4 text-[13px] leading-5 text-white/65 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-2">
+            <MapPin aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />
+            Jl. Pandanaran No.79, Semarang Selatan
           </p>
-          <div
-            aria-label="Tautan sementara ke beranda"
-            className="mt-3 inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/45 p-1.5 backdrop-blur-md"
-            role="group"
-          >
-            {socialItems.map(({ label, icon: Icon }) => (
-              <Link
-                aria-label={`${label} — tautan sementara ke beranda`}
-                className="flex size-9 items-center justify-center rounded-full bg-white/10 text-white/90 transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                href="/"
-                key={label}
-              >
-                {Icon ? (
-                  <Icon aria-hidden="true" className="size-4" />
-                ) : (
-                  <span aria-hidden="true" className="text-xs font-bold">
-                    in
-                  </span>
-                )}
-              </Link>
-            ))}
-          </div>
+          <p className="tabular-nums">Senin–Sabtu 09.00–20.00 · Minggu 10.00–17.00 WIB</p>
         </div>
       </div>
     </section>

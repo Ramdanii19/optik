@@ -19,7 +19,7 @@ export default function SimilarFramesSection({
   return (
     <section className="mt-16 border-t border-gray-100 pt-10">
       <SectionHeading
-        eyebrow="REKOMENDASI UNTUK ANDA"
+        eyebrow="Rekomendasi untuk Anda"
         title="Frame Serupa"
         action={
           <Link
