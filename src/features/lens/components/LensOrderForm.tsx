@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -85,18 +85,16 @@ export default function LensOrderForm() {
 
     const [notes, setNotes] = useState("");
     const [noteFile, setNoteFile] = useState<File | null>(null);
-    const [notePreview, setNotePreview] = useState("");
+    const notePreview = useMemo(
+        () => (noteFile ? URL.createObjectURL(noteFile) : ""),
+        [noteFile]
+    );
     const [noteError, setNoteError] = useState("");
 
     useEffect(() => {
-        if (!noteFile) {
-            setNotePreview("");
-            return;
-        }
-        const url = URL.createObjectURL(noteFile);
-        setNotePreview(url);
-        return () => URL.revokeObjectURL(url);
-    }, [noteFile]);
+        if (!notePreview) return;
+        return () => URL.revokeObjectURL(notePreview);
+    }, [notePreview]);
 
     function selectNoteFile(selected?: File) {
         if (!selected) return;

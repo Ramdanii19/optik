@@ -574,10 +574,8 @@ export default function useFaceTracking(
     // ========================================
 
     return {
-        ready:
-            enabled &&
-            ready &&
-            landmarkerRef.current !== null,
+        // detectFace tetap memeriksa landmarkerRef sebelum dipakai.
+        ready: enabled && ready,
 
         loading: enabled && loading,
 
