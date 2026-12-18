@@ -1,133 +1,16 @@
-"use client";
-
-import { ImagePlus, Lightbulb, UploadCloud } from "lucide-react";
-import {
-  type ChangeEvent,
-  type DragEvent,
-  useRef,
-  useState,
-} from "react";
-import {
-  Card,
-  CardTitle,
-} from "@/components/ui/card";
-
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
-const ACCEPTED_IMAGE_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
+const ACCEPTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const ACCEPTED_IMAGE_EXTENSION = /\.(jpe?g|png|webp)$/i;
 
-interface FaceMatchPhotoUploaderProps {
-  onPhotoReady: (file: File) => void;
-}
+export const FACE_PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 
-export default function FaceMatchPhotoUploader({
-  onPhotoReady,
-}: FaceMatchPhotoUploaderProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
+/** Mengembalikan pesan error, atau null jika foto bisa dipakai. */
+export function validateFacePhoto(file: File): string | null {
+  const hasSupportedType =
+    ACCEPTED_IMAGE_TYPES.has(file.type) || ACCEPTED_IMAGE_EXTENSION.test(file.name);
 
-  function selectFile(file: File | undefined) {
-    if (!file) return;
-
-    const hasSupportedType =
-      ACCEPTED_IMAGE_TYPES.has(file.type) ||
-      ACCEPTED_IMAGE_EXTENSION.test(file.name);
-
-    if (!hasSupportedType) {
-      setFileError("Pilih foto berformat JPG, PNG, atau WEBP.");
-      return;
-    }
-
-    if (file.size === 0) {
-      setFileError("File foto kosong. Pilih file lain.");
-      return;
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-      setFileError("Ukuran foto maksimal 8 MB.");
-      return;
-    }
-
-    setFileError(null);
-    onPhotoReady(file);
-  }
-
-  function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
-    selectFile(event.currentTarget.files?.[0]);
-    event.currentTarget.value = "";
-  }
-
-  function handleDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault();
-    selectFile(event.dataTransfer.files[0]);
-  }
-
-  return (
-    <div className="space-y-4">
-      <div>
-        <p className="mb-2.5 text-xs font-bold uppercase tracking-[0.18em] text-primary-mint">
-          Atau unggah foto
-        </p>
-        <Card className="gap-0 rounded-2xl border border-white/10 bg-white/10 p-3 text-white shadow-xl shadow-black/10 ring-0 backdrop-blur-md sm:p-4">
-          <div>
-            <input
-              accept="image/jpeg,image/png,image/webp"
-              aria-label="Pilih foto wajah"
-              className="sr-only"
-              onChange={handleInputChange}
-              ref={fileInputRef}
-              type="file"
-            />
-            <div
-              className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-accent-gold/60 bg-primary-dark/35 px-3 py-3 text-center"
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={handleDrop}
-            >
-              <span className="mb-2.5 flex size-10 items-center justify-center rounded-full bg-accent-gold/15 text-accent-gold">
-                <ImagePlus aria-hidden="true" className="size-5" />
-              </span>
-              <CardTitle className="text-sm font-bold text-white sm:text-base">
-                Sudah punya foto?
-              </CardTitle>
-              <p className="mt-1.5 max-w-[260px] text-xs leading-5 text-white/75">
-                Foto wajah dari depan, JPG, PNG, atau WEBP hingga 8 MB.
-              </p>
-              <button
-                className="mt-3.5 inline-flex min-h-10 w-full max-w-[220px] items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-bold text-primary-dark transition-colors hover:bg-primary-mint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                onClick={() => fileInputRef.current?.click()}
-                type="button"
-              >
-                <UploadCloud aria-hidden="true" className="size-4" />
-                Unggah Foto
-              </button>
-            </div>
-            {fileError && (
-              <p
-                className="mt-3 rounded-lg bg-red-950/60 px-3 py-2 text-xs leading-5 text-red-100"
-                role="alert"
-              >
-                {fileError}
-              </p>
-            )}
-          </div>
-        </Card>
-      </div>
-
-      <Card className="gap-0 rounded-xl border border-accent-gold/25 bg-accent-gold/10 p-3 text-white ring-0">
-        <div className="flex gap-2.5">
-          <Lightbulb
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-accent-gold"
-          />
-          <p className="text-xs leading-5 text-white/85">
-            Lepas kacamata dan pilih cahaya yang merata.
-          </p>
-        </div>
-      </Card>
-    </div>
-  );
+  if (!hasSupportedType) return "Pilih foto berformat JPG, PNG, atau WEBP.";
+  if (file.size === 0) return "File foto kosong. Pilih file lain.";
+  if (file.size > MAX_FILE_SIZE) return "Ukuran foto maksimal 8 MB.";
+  return null;
 }

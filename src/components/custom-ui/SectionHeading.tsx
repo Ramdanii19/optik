@@ -24,20 +24,18 @@ export default function SectionHeading({
     <div
       aria-labelledby={id}
       className={cn(
-        "mb-6 flex flex-col items-center justify-between gap-4 text-center md:flex-row md:items-end md:text-left",
+        "mb-8 flex flex-col items-start justify-between gap-4 text-left md:flex-row md:items-end",
         className,
       )}
     >
       <div className="min-w-0">
         {eyebrow && (
-          <p className="text-xs font-semibold tracking-[0.18em] text-accent-amber">
-            {eyebrow}
-          </p>
+          <p className="text-[13px] leading-5 text-subtle">{eyebrow}</p>
         )}
         <h2
           className={cn(
-            "font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl",
-            eyebrow && "mt-2",
+            "font-display text-[28px] font-normal leading-[1.15] tracking-[-0.01em] text-ink sm:text-[36px]",
+            eyebrow && "mt-3",
           )}
           id={id}
         >
@@ -46,7 +44,7 @@ export default function SectionHeading({
         {description && (
           <p
             className={cn(
-              "mt-2 text-sm leading-6 text-muted-foreground",
+              "mt-3 text-[15px] leading-6 text-ink-secondary",
               descriptionClassName ?? "max-w-2xl",
             )}
           >

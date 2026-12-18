@@ -5,9 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Heart,
-  LogOut,
   Menu,
-  ScanFace,
   ShoppingCart,
   UserRound,
   X,
@@ -37,19 +35,14 @@ const navigation = [
   {
     label: "Face Match",
     href: "/face-match",
-    hasIcon: true,
     match: (p: string) => p.startsWith("/face-match"),
   },
   {
-    label: "Pesanan Saya",
+    label: "Pesanan saya",
     href: "/pesanan",
     match: (p: string) => p.startsWith("/pesanan"),
   },
 ];
-
-function FaceMatchIcon() {
-  return <ScanFace aria-hidden="true" className="size-3.5" />;
-}
 
 export default function SiteNavbar() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -92,20 +85,19 @@ export default function SiteNavbar() {
     router.replace("/");
   }
 
-  const headerStyle = isScrolled
-    ? "border-white/10 bg-primary-dark/70 py-2.5 shadow-lg shadow-black/10 backdrop-blur-xl"
-    : pathname !== "/"
-      ? "border-white/10 bg-primary-dark py-3 shadow-lg shadow-black/10 backdrop-blur-xl"
-      : "border-transparent bg-transparent py-3";
+  const headerStyle =
+    isScrolled || pathname !== "/"
+      ? "border-white/10 bg-primary-dark"
+      : "border-transparent bg-transparent";
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color,padding,backdrop-filter] duration-300 ${headerStyle}`}
+      className={`fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color] duration-200 ease-[var(--ease-out-soft)] ${headerStyle}`}
     >
-      <div className="mx-auto grid grid-cols-[1fr_auto] items-center gap-4 px-5 sm:px-8 lg:grid-cols-[1fr_auto_1fr] lg:px-10">
+      <div className="mx-auto grid h-16 max-w-[1440px] grid-cols-[1fr_auto] items-center gap-4 px-5 sm:px-8 lg:grid-cols-[1fr_auto_1fr] lg:px-10">
         <Link
           aria-label="Optik ABC, beranda"
-          className="flex w-fit items-center gap-2.5"
+          className="flex w-fit items-center gap-3"
           href="/"
         >
           <Image
@@ -115,19 +107,19 @@ export default function SiteNavbar() {
             src="/logo/logo.png"
             width={1774}
           />
-          <span className="flex flex-col">
-            <span className="font-serif text-lg font-bold leading-tight text-accent-gold">
-              OPTIK ABC
+          <span className="flex items-baseline gap-2">
+            <span className="whitespace-nowrap text-[17px] font-semibold leading-none text-white">
+              Optik ABC
             </span>
-            <span className="text-[10px] font-semibold tracking-[0.1em] text-white/70">
-              PRESCRIPTION EYEWEAR
+            <span className="hidden whitespace-nowrap text-xs leading-none text-white/55 xl:inline">
+              Kacamata79 Bandung
             </span>
           </span>
         </Link>
 
         <nav
           aria-label="Navigasi utama"
-          className="hidden items-center gap-1 rounded-full border border-white/15 bg-black/55 p-1 shadow-lg shadow-black/15 backdrop-blur-lg lg:flex"
+          className="hidden items-center gap-1 lg:flex"
         >
           {navigation.map((item) => {
             const isActive = item.match(pathname);
@@ -135,46 +127,45 @@ export default function SiteNavbar() {
             return (
               <Link
                 aria-current={isActive ? "page" : undefined}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors ${
+                className={`relative inline-flex h-9 items-center rounded-lg px-3 text-[15px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
                   isActive
-                    ? "bg-white/10 text-accent-gold"
-                    : "text-white/85 hover:bg-white/10 hover:text-white"
+                    ? "text-white after:absolute after:inset-x-3 after:-bottom-[13px] after:h-px after:bg-white"
+                    : "text-white/70 hover:text-white"
                 }`}
                 href={item.href}
                 key={item.label}
               >
-                {item.hasIcon && <FaceMatchIcon />}
                 {item.label}
               </Link>
             );
           })}
         </nav>
 
-        <div className="hidden items-center justify-end gap-3 lg:flex">
+        <div className="hidden items-center justify-end gap-2 lg:flex">
           {currentUser ? (
             <>
               <Link
                 aria-label={`Favorit${favoriteCount > 0 ? ` (${favoriteCount} item)` : ""}`}
-                className="relative inline-flex size-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-accent-gold"
+                className="relative inline-flex size-9 items-center justify-center rounded-lg text-white/75 transition-colors duration-150 hover:bg-white/10 hover:text-white"
                 href="/favorit"
                 title="Favorit"
               >
-                <Heart aria-hidden="true" className="size-5" />
+                <Heart aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
                 {favoriteCount > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-4 text-white">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-[4px] bg-white px-1 text-[11px] font-medium tabular-nums leading-4 text-primary-dark">
                     {favoriteCount}
                   </span>
                 )}
               </Link>
               <Link
                 aria-label={`Keranjang${cartCount > 0 ? ` (${cartCount} item)` : ""}`}
-                className="relative inline-flex size-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-accent-gold"
+                className="relative inline-flex size-9 items-center justify-center rounded-lg text-white/75 transition-colors duration-150 hover:bg-white/10 hover:text-white"
                 href="/keranjang"
                 title="Keranjang"
               >
-                <ShoppingCart aria-hidden="true" className="size-5" />
+                <ShoppingCart aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
                 {cartCount > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-accent-gold px-1 text-[10px] font-bold leading-4 text-primary-dark">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-[4px] bg-white px-1 text-[11px] font-medium tabular-nums leading-4 text-primary-dark">
                     {cartCount}
                   </span>
                 )}
@@ -184,23 +175,23 @@ export default function SiteNavbar() {
                   aria-label="Profil"
                   aria-expanded={isProfileOpen}
                   aria-haspopup="menu"
-                  className="inline-flex size-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-accent-gold"
+                  className="inline-flex size-9 items-center justify-center rounded-lg text-white/75 transition-colors duration-150 hover:bg-white/10 hover:text-white"
                   onClick={() => setIsProfileOpen((open) => !open)}
                   type="button"
                 >
-                  <UserRound aria-hidden="true" className="size-5" />
+                  <UserRound aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
                 </button>
                 {isProfileOpen && (
                   <div
-                    className="absolute right-0 top-full z-50 mt-2 w-60 rounded-2xl border border-white/10 bg-primary-dark p-2 text-white shadow-xl"
+                    className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-border-light bg-surface p-1 text-ink shadow-[0_8px_24px_rgba(31,27,22,0.12)]"
                     role="menu"
                   >
-                    <div className="border-b border-white/10 px-3 py-2">
-                      <p className="truncate text-sm font-semibold">{currentUser.name}</p>
-                      <p className="truncate text-xs text-white/60">{currentUser.email}</p>
+                    <div className="border-b border-border-light px-3 py-2">
+                      <p className="truncate text-sm font-medium">{currentUser.name}</p>
+                      <p className="truncate text-xs text-subtle">{currentUser.email}</p>
                     </div>
                     <Link
-                      className="mt-1 block rounded-xl px-3 py-2 text-sm hover:bg-white/10"
+                      className="mt-1 block rounded-lg px-3 py-2 text-sm transition-colors hover:bg-surface-raised"
                       href="/profil"
                       onClick={() => setIsProfileOpen(false)}
                       role="menuitem"
@@ -208,7 +199,7 @@ export default function SiteNavbar() {
                       Profil Saya
                     </Link>
                     <Link
-                      className="block rounded-xl px-3 py-2 text-sm hover:bg-white/10"
+                      className="block rounded-lg px-3 py-2 text-sm transition-colors hover:bg-surface-raised"
                       href="/pesanan"
                       onClick={() => setIsProfileOpen(false)}
                       role="menuitem"
@@ -216,12 +207,11 @@ export default function SiteNavbar() {
                       Riwayat Pesanan
                     </Link>
                     <button
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/80 hover:bg-white/10 hover:text-white"
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ink-secondary transition-colors hover:bg-surface-raised hover:text-ink"
                       onClick={handleLogout}
                       role="menuitem"
                       type="button"
                     >
-                      <LogOut aria-hidden="true" className="size-4" />
                       Keluar
                     </button>
                   </div>
@@ -231,13 +221,13 @@ export default function SiteNavbar() {
           ) : (
             <>
               <Link
-                className="rounded-full px-3 py-2 text-sm font-medium text-white/90 transition-colors hover:text-accent-gold"
+                className="inline-flex h-9 items-center px-3 text-[15px] text-white/75 transition-colors duration-150 hover:text-white"
                 href="/login"
               >
                 Masuk
               </Link>
               <Link
-                className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20"
+                className="inline-flex h-9 items-center rounded-lg bg-page px-4 text-sm font-medium text-ink shadow-[inset_0_-1px_0_rgba(31,27,22,0.08)] transition-colors duration-150 hover:bg-white active:scale-[0.98]"
                 href="/register"
               >
                 Daftar
@@ -264,7 +254,7 @@ export default function SiteNavbar() {
       {isMenuOpen && (
         <nav
           aria-label="Navigasi utama"
-          className="absolute inset-x-4 top-full mt-2 grid max-h-[calc(100dvh_-_5rem)] gap-1 overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-primary-dark/95 p-3 shadow-xl backdrop-blur-xl lg:hidden"
+          className="absolute inset-x-4 top-full mt-2 grid max-h-[calc(100dvh_-_5rem)] gap-1 overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-primary-dark p-2 shadow-[0_8px_24px_rgba(0,0,0,0.24)] lg:hidden"
         >
           {navigation.map((item) => {
             const isActive = item.match(pathname);
@@ -272,16 +262,15 @@ export default function SiteNavbar() {
             return (
               <Link
                 aria-current={isActive ? "page" : undefined}
-                className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors ${
+                className={`flex min-h-11 items-center rounded-lg px-3 text-[15px] transition-colors ${
                   isActive
-                    ? "bg-white/10 text-accent-gold"
-                    : "text-white/90 hover:bg-white/10 hover:text-white"
+                    ? "bg-white/10 text-white"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
                 href={item.href}
                 key={item.label}
                 onClick={() => setIsMenuOpen(false)}
               >
-                {item.hasIcon && <FaceMatchIcon />}
                 {item.label}
               </Link>
             );
@@ -291,20 +280,18 @@ export default function SiteNavbar() {
               <>
                 <Link
                   aria-label={`Favorit${favoriteCount > 0 ? ` (${favoriteCount} item)` : ""}`}
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 text-sm font-semibold text-white"
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-white/15 text-sm font-medium text-white"
                   href="/favorit"
                   onClick={() => setIsMenuOpen(false)}
                 >
-                  <Heart aria-hidden="true" className="size-4" />
                   Favorit{favoriteCount > 0 ? ` (${favoriteCount})` : ""}
                 </Link>
                 <Link
                   aria-label={`Keranjang${cartCount > 0 ? ` (${cartCount} item)` : ""}`}
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-accent-gold text-sm font-semibold text-primary-dark"
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-page text-sm font-medium text-ink"
                   href="/keranjang"
                   onClick={() => setIsMenuOpen(false)}
                 >
-                  <ShoppingCart aria-hidden="true" className="size-4" />
                   Keranjang{cartCount > 0 ? ` (${cartCount})` : ""}
                 </Link>
                 <button
@@ -319,11 +306,11 @@ export default function SiteNavbar() {
                 </button>
                 {isProfileOpen && (
                   <div
-                    className="col-span-2 rounded-xl border border-white/10 bg-white/5 p-2 text-white"
+                    className="col-span-2 rounded-lg border border-white/10 p-1 text-white"
                     role="menu"
                   >
                     <div className="px-3 py-2">
-                      <p className="truncate text-sm font-semibold">{currentUser.name}</p>
+                      <p className="truncate text-sm font-medium">{currentUser.name}</p>
                       <p className="truncate text-xs text-white/60">{currentUser.email}</p>
                     </div>
                     <Link
@@ -348,7 +335,6 @@ export default function SiteNavbar() {
                       role="menuitem"
                       type="button"
                     >
-                      <LogOut aria-hidden="true" className="size-4" />
                       Keluar
                     </button>
                   </div>
@@ -357,14 +343,14 @@ export default function SiteNavbar() {
             ) : (
               <>
                 <Link
-                  className="inline-flex min-h-10 items-center justify-center rounded-full border border-white/20 text-sm font-semibold text-white"
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg border border-white/15 text-sm font-medium text-white"
                   href="/login"
                   onClick={() => setIsMenuOpen(false)}
                 >
                   Masuk
                 </Link>
                 <Link
-                  className="inline-flex min-h-10 items-center justify-center rounded-full bg-accent-gold text-sm font-semibold text-primary-dark"
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg bg-page text-sm font-medium text-ink"
                   href="/register"
                   onClick={() => setIsMenuOpen(false)}
                 >

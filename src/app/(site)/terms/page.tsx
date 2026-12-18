@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Ketentuan Layanan | Optik ABC",
-  description: "Ketentuan layanan pemesanan kacamata dan lensa di Optik ABC Semarang.",
+  description: "Ketentuan layanan pemesanan kacamata dan lensa di Optik ABC Bandung.",
 };
 
 export default function TermsPage() {

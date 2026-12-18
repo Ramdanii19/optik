@@ -1,85 +1,134 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ScanFace } from "lucide-react";
+
+const shapeResults = [
+  { label: "Oval", confidence: 86 },
+  { label: "Lonjong", confidence: 9 },
+];
 
 export default function FaceMatchSection() {
   return (
     <section
-      className="mx-5 my-10 grid scroll-mt-24 gap-8 overflow-hidden rounded-3xl bg-gradient-to-br from-primary-dark via-main to-primary-light px-5 py-7 text-white shadow-xl shadow-primary-dark/15 sm:mx-8 sm:px-8 sm:py-9 lg:mx-10 lg:my-14 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-10 lg:px-8 lg:py-8"
+      aria-labelledby="face-match-heading"
+      className="scroll-mt-24 border-t border-border-light bg-page px-5 py-20 sm:px-8 lg:px-10 lg:py-24"
       id="face-match"
     >
-      <div className="text-center lg:text-left">
-        <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90">
-          <span
-            aria-hidden="true"
-            className="size-1.5 rounded-full bg-accent-gold"
-          />
-          Face Match
-        </span>
-        <h2 className="mt-5 font-serif text-3xl leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">
-          Bingung Memilih Frame Kacamata yang Cocok?
-          <span className="mt-1 block italic text-[#E7BD87]">
-            Mulai dari bentuk wajah Anda.
-          </span>
-        </h2>
-        <p className="mt-5 text-sm leading-6 text-white/75 sm:text-base sm:leading-7">
-          Unggah satu foto. Face Match menganalisis proporsi wajah Anda (oval,
-          bulat, persegi, hati), lalu menampilkan frame yang serasi dari koleksi
-          kami.
-        </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3 lg:justify-start">
-          <Link
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-gold px-4 text-xs font-semibold text-primary-dark transition-colors hover:bg-white sm:h-12 sm:px-6 sm:text-sm"
-            href="/face-match"
+      <div className="mx-auto grid max-w-[1440px] items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+        <div className="max-w-[32rem]">
+          <p className="text-[13px] leading-5 text-subtle">Face Match</p>
+          <h2
+            className="mt-3 font-display text-[32px] font-normal leading-[1.1] tracking-[-0.01em] text-ink sm:text-[44px] sm:tracking-[-0.02em]"
+            id="face-match-heading"
           >
-            <ScanFace aria-hidden="true" className="size-3.5 sm:size-4" />
-            Face Match
-          </Link>
-          <Link
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-semibold text-white transition-colors hover:bg-white/20 sm:h-12 sm:px-6 sm:text-sm"
-            href="#frame"
-          >
-            Explore Frame
-            <ArrowRight aria-hidden="true" className="size-3.5 sm:size-4" />
-          </Link>
-        </div>
-      </div>
-
-      <div className="hidden min-w-0 rounded-3xl border border-white/15 bg-white/10 p-3 shadow-2xl shadow-black/15 backdrop-blur-sm sm:p-4 lg:block lg:min-w-[360px] lg:w-[55%] lg:justify-self-end">
-        <div className="relative aspect-[1.4] overflow-hidden rounded-2xl bg-primary-dark/50">
-          <Image
-            alt="Analisis bentuk wajah untuk rekomendasi frame"
-            className="object-cover"
-            fill
-            sizes="(max-width: 200px) 100vw, 40vw"
-            src="/image/face-match.jpg"
-          />
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-600/90 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
-            <ScanFace aria-hidden="true" className="size-3" />
-            FACE MATCH
-          </span>
-          <span className="absolute right-3 top-3 rounded-full border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur-sm">
-            Bentuk Wajah: Oval
-          </span>
-        </div>
-
-        <div className="px-1 pb-1 pt-4">
-          <h3 className="font-serif text-lg font-bold sm:text-xl">
-            Karakter Wajah: Oval Tegas
-          </h3>
-          <p className="mt-1.5 text-xs leading-5 text-white/75">
-            Rekomendasi frame: Sekar Titanium S3 / Geometric Ringan untuk
-            proporsi rahang dan tulang pipi yang harmonis.
+            Bingung memilih frame? Mulai dari bentuk wajahmu
+          </h2>
+          <p className="mt-5 text-[17px] leading-7 text-ink-secondary">
+            Unggah satu foto. Face Match membaca proporsi wajahmu, oval, bulat,
+            persegi atau hati, lalu menampilkan frame yang serasi dari koleksi
+            kami.
           </p>
           <Link
-            className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-accent-gold px-4 text-xs font-semibold text-primary-dark transition-colors hover:bg-white sm:text-sm"
-            href="#frame"
+            className="mt-8 inline-flex h-12 items-center rounded-[10px] bg-main px-5 text-[15px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-[background-color,transform] duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-main active:scale-[0.98]"
+            href="/face-match"
           >
-            Lihat Rekomendasi Frame
-            <ArrowRight aria-hidden="true" className="size-4" />
+            Coba Face Match
           </Link>
         </div>
+
+        <FaceMatchPreview />
       </div>
     </section>
+  );
+}
+
+function FaceMatchPreview() {
+  return (
+    <figure
+      aria-label="Contoh hasil Face Match"
+      className="grid gap-3 rounded-[20px] border border-border-light bg-surface p-3 shadow-[0_8px_24px_rgba(31,27,22,0.06)] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
+    >
+      <div className="relative aspect-square overflow-hidden rounded-xl bg-surface-raised">
+        <Image
+          alt="Foto wajah dengan garis proporsi hasil analisis Face Match"
+          className="object-cover"
+          fill
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 28vw"
+          src="/image/face-match.jpg"
+        />
+        <span className="absolute bottom-3 left-3 rounded-md bg-ink/75 px-2 py-1 text-xs leading-4 text-white">
+          Foto contoh
+        </span>
+      </div>
+
+      <div className="flex flex-col p-3 sm:p-5">
+        <figcaption className="text-[13px] leading-5 text-subtle">
+          Hasil Face Match
+        </figcaption>
+
+        <dl className="mt-4 grid gap-4">
+          {shapeResults.map((result, index) => (
+            <div key={result.label}>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt
+                  className={
+                    index === 0
+                      ? "font-display text-[32px] leading-none text-ink"
+                      : "text-[15px] leading-6 text-ink-secondary"
+                  }
+                >
+                  {result.label}
+                </dt>
+                <dd className="text-[13px] tabular-nums text-subtle">
+                  {result.confidence}%
+                </dd>
+              </div>
+              <div className="mt-2 h-1 rounded-full bg-surface-raised">
+                <div
+                  className={`h-1 rounded-full ${index === 0 ? "bg-main" : "bg-subtle/40"}`}
+                  style={{ width: `${result.confidence}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </dl>
+
+        <div className="mt-6 border-t border-border-light pt-5">
+          <p className="text-[13px] leading-5 text-subtle">Frame yang cocok</p>
+
+          <div className="mt-3 flex items-center gap-4">
+            <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-surface-raised">
+              <Image
+                alt="Frame Kudus Titanium Light"
+                className="object-cover"
+                fill
+                sizes="64px"
+                src="/image/frames/Kudus Titanium Light.jpg"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[15px] font-medium leading-6 text-ink">
+                Kudus Titanium Light
+              </p>
+              <p className="text-[13px] leading-5 text-ink-secondary">
+                Titanium murni · 8,2 g
+              </p>
+            </div>
+            <p className="text-[15px] tabular-nums text-ink">Rp690.000</p>
+          </div>
+
+          <div className="mt-4 text-subtle">
+            <p className="text-xs leading-4 tabular-nums">
+              <span className="text-ink-secondary">49</span> lensa ·{" "}
+              <span className="text-ink-secondary">19</span> bridge ·{" "}
+              <span className="text-ink-secondary">142</span> gagang, mm
+            </p>
+          </div>
+
+          <p className="mt-5 text-[13px] leading-5 text-subtle">
+            + 4 frame lain untuk wajah oval
+          </p>
+        </div>
+      </div>
+    </figure>
   );
 }

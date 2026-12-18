@@ -56,7 +56,7 @@ export const faqs: FaqItem[] = [
   {
     question: "Bagaimana jika saya tidak tahu PD saya?",
     answer:
-      "Anda dapat mengukur jarak pupil di depan cermin menggunakan penggaris milimeter, atau datang langsung ke gerai Optik ABC Semarang untuk pengukuran PD gratis oleh refraksionis kami.",
+      "Anda dapat mengukur jarak pupil di depan cermin menggunakan penggaris milimeter, atau datang langsung ke gerai Optik ABC Bandung untuk pengukuran PD gratis oleh refraksionis kami.",
   },
   {
     question: "Berapa lama lensa dikerjakan?",
